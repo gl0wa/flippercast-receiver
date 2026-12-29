@@ -24,7 +24,7 @@ jobs:
       - name: Check wrapper and install SDK
         run: |
           echo '621008afc4f5d59357fcf06ffa644dd5aade5e091bdc363742710445f73cdaf8  gradle/wrapper/gradle-wrapper.jar' | sha256sum --check
-          sdkmanager 'platforms;android-36' 'build-tools;36.0.0'
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" 'platforms;android-36' 'build-tools;36.0.0'
       - name: Build, test and verify APK
         run: |
           ./gradlew --no-daemon testDebugUnitTest lintDebug assembleDebug
