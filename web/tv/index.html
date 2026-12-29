@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob:; media-src blob:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>FlipperCast TV</title>
+  <link rel="stylesheet" href="tv.css">
+</head>
+<body>
+  <header>
+    <div class="brand">
+      <svg viewBox="0 0 42 36" aria-hidden="true" fill="currentColor">
+        <path d="M1 1h40v33H20v-4h17V5H5v11H1z"/>
+        <path d="M1 20a14 14 0 0 1 14 14h-4A10 10 0 0 0 1 24zm0 7a7 7 0 0 1 7 7H1zM13 10h19v4H17v4h11v4h-8z"/>
+      </svg>
+      FlipperCast
+    </div>
+    <nav id="nav" aria-label="Library"></nav>
+    <div id="mode"></div>
+  </header>
+  <main id="view" aria-label="Apps"></main>
+  <footer id="hints"></footer>
+  <div id="notice" role="status" hidden></div>
+  <input id="files" type="file" accept=".json,application/json" multiple hidden>
+  <input id="tracks" type="file" accept=".mp3,audio/mpeg" multiple hidden>
+  <script src="sdk.js"></script>
+  <script src="snapshot.js"></script>
+  <script src="art.js"></script>
+  <script src="views.js"></script>
+  <script src="tv.js"></script>
+</body>
+</html>
