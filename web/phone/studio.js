@@ -80,7 +80,7 @@ function publish(pkg, release) {
     }, 'primary'));
 }
 
-export function studio(root, send) {
+export function studio(root, send, reviewSD) {
   let pkg = template('action');
   function edit() {
     const m = pkg.manifest, main = pkg.main;
@@ -159,7 +159,8 @@ export function studio(root, send) {
         output.append(box('actions', button('Simulate', () => simulator(checked)), task('Preview on TV', async () => {
           await send('package', checked);
           sheet('Private preview queued', note('Only the paired TV receives the draft. Choose Allow preview on TV, or open Details to install on TV. Confirm the publisher and permissions first.'));
-        })), title('Export files'), note('Keep the catalogue beside its package. Editing either file can break verification.'),
+        })), button('Send to Flipper SD', () => reviewSD(bytes, release, 'Studio draft')),
+        title('Export files'), note('Keep the catalogue beside its package. Editing either file can break verification.'),
         ...[[release.path, bytes], ['catalog.json', serialize(catalog)], ['manifest.json', serialize(checked.manifest)],
           ['release.json', serialize(release)]].map(([name, value]) => button('Save ' + name, () => save(name, value))),
         button('Submission guide', () => publish(checked, release), 'primary'));
