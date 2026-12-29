@@ -45,16 +45,28 @@ final class Controls implements InputManager.InputDeviceListener {
     private int slot(int id) {
         if (id < 0) return -1;
         for (int i = 0; i < 2; i++) if (devices[i] == id) return i;
-        for (int i = 0; i < 2; i++) {
+        // Keep P1 on the TV remote/Flipper when a single external pad joins.
+        for (int i = 1; i >= 0; i--) {
             if (devices[i] == -1) { devices[i] = id; return i; }
         }
         return -1;
     }
 
-    void button(KeyEvent event) {
-        if (!event.isFromSource(InputDevice.SOURCE_GAMEPAD)) return;
+    boolean button(KeyEvent event) {
+        InputDevice device = event.getDevice();
+        if (!event.isFromSource(InputDevice.SOURCE_GAMEPAD)
+                && (device == null || !device.supportsSource(InputDevice.SOURCE_GAMEPAD))) return false;
         int i = slot(event.getDeviceId());
-        if (i < 0) return;
+        if (i < 0) return false;
+        int code = event.getKeyCode();
+        if (code >= KEYCODE_DPAD_UP && code <= KEYCODE_DPAD_RIGHT) {
+            int axis = code == KEYCODE_DPAD_LEFT || code == KEYCODE_DPAD_RIGHT ? 0 : 1;
+            int amount = code == KEYCODE_DPAD_LEFT || code == KEYCODE_DPAD_UP ? -1000 : 1000;
+            axes[i][axis] = event.getAction() == KeyEvent.ACTION_DOWN ? amount : 0;
+            report(i);
+            if (event.getAction() == KeyEvent.ACTION_DOWN) navigate.accept(key(code));
+            return true;
+        }
         int mask = switch(event.getKeyCode()) {
             case KEYCODE_BUTTON_A, KEYCODE_BUTTON_THUMBL -> 1;
             case KEYCODE_BUTTON_B, KEYCODE_BUTTON_THUMBR -> 2;
@@ -67,6 +79,7 @@ final class Controls implements InputManager.InputDeviceListener {
         if (event.getAction() == KeyEvent.ACTION_DOWN) buttons[i] |= mask;
         else buttons[i] &= ~mask;
         report(i);
+        return mask != 0 && key(code).isEmpty();
     }
 
     private static int axis(MotionEvent event, int which) {

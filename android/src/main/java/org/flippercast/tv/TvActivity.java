@@ -40,7 +40,7 @@ public final class TvActivity extends Activity {
         super.onCreate(saved);
         renderer = new Renderer(this, this::fromTv);
         player = new Player(main, renderer::send, () -> toast("Stream unavailable. Retry from the ESP."));
-        controls = new Controls(renderer::send, this::navigate);
+        controls = new Controls(renderer::send, renderer::moveFocus);
         FrameLayout root = new FrameLayout(this);
         root.addView(renderer.view);
         overlay = new LinearLayout(this);
@@ -252,7 +252,7 @@ public final class TvActivity extends Activity {
 
     @Override public boolean dispatchKeyEvent(KeyEvent event) {
         String key = Controls.key(event.getKeyCode());
-        if (!visible()) controls.button(event);
+        if (!visible() && controls.button(event)) return true;
         if (key.isEmpty()) return super.dispatchKeyEvent(event);
         boolean down = event.getAction() == KeyEvent.ACTION_DOWN;
         if (key.equals("ok")) {

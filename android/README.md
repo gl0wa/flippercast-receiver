@@ -35,7 +35,8 @@ library. Export original files first. No release signing key is stored here.
 2. Sideload the verified APK. Open FlipperCast in the TV launcher. Navigate
    with the D-pad, Select and Back. Media keys control playback. Connect a
    gamepad in TV settings. The receiver maps stick and hat navigation,
-   A/B, shoulders and two controller slots. Use Sources to load local JSON
+   A/B, shoulders and two controller slots. The first native pad takes P2
+   so the remote or Flipper can play as P1. Use Sources to load local JSON
    through the system file picker where available, or send from the phone.
 3. Hold Select for 750 ms or press Menu or gamepad Start. Scan or type
    the displayed URL and code. Check the six-character match on both

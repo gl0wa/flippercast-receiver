@@ -106,6 +106,13 @@ final class Renderer {
         picker = null;
     }
 
+    void moveFocus(String key) {
+        // During gameplay the pad sample already moves the correct player.
+        // Only synthesize menu navigation when there are focusable controls.
+        if (ready) view.evaluateJavascript("if(document.querySelector('button:not(:disabled)'))" +
+                "window.postMessage({v:1,type:'input',key:" + Wire.JSON.toJson(key) + "},'*')", null);
+    }
+
     void send(String json) {
         // Always parse data as JSON. Never interpolate wire content as executable source.
         if (ready) view.evaluateJavascript("window.postMessage(JSON.parse(" +
