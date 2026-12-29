@@ -1,4 +1,4 @@
-https://github.com/gl0wa/flippercast-sdk/tree/24af1975e85a58560902ac5b8023e21f40caff58
+https://github.com/gl0wa/flippercast-sdk/tree/7bd19e227ad5168acd03ce903d55658f654b4088
 MIT License
 
 Copyright (c) 2026 gl0wa
