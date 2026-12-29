@@ -48,9 +48,9 @@
   const key = 'flippercast.library.v1';
   const empty = {sources:[], hidden:[], disabled:[], installs:[]};
   let library = empty;
-  let memoryOnly = false;
+  let memoryOnly = mode === 'hybrid';
   try {
-    const raw = localStorage.getItem(key);
+    const raw = memoryOnly ? null : localStorage.getItem(key);
     if (raw) {
       const saved = JSON.parse(raw);
       for (const field of Object.keys(empty)) if (!Array.isArray(saved[field])) throw Error();
@@ -188,7 +188,7 @@
     nav.replaceChildren();
     get('notice').hidden = true;
     get('hints').textContent = '↑ ↓ ← →   Navigate       OK   Select       Back   Return' +
-      (mode === 'hybrid' ? '      •      No TV keys? Use Flipper or phone' : '      •      Hold OK to pair on Android TV');
+      (mode === 'hybrid' ? '      •      No TV keys? Use Flipper' : '      •      Hold OK to pair on Android TV');
   }
   function tabs() {
     for (const [name, title] of [['discover','Discover'],['installed','Installed'],['sources','Sources']]) {
@@ -259,7 +259,7 @@
       if (permissions(m) !== permissions(old.release.manifest)) warnings.push('Previously granted · ' + permissions(old.release.manifest));
     }
     if (!conflict && !reasons.length && (!old || updates(item))) {
-      options.append(button('install',old ? 'Update' : 'Install on TV', () => consent(item,back)));
+      options.append(button('install',old ? 'Update' : memoryOnly ? 'Install for session' : 'Install on TV', () => consent(item,back)));
     }
     if (old && !conflict) {
       if (old.previous && !problems(old.previous).length) options.append(button('rollback','Roll back', () => consent(old.previous,back,true)));
@@ -526,5 +526,5 @@
   window.FlipperCastTV = Object.freeze({receive,state});
   post('ready');
   home();
-  if (memoryOnly) notice('Storage unavailable or damaged. Changes last for this session only.');
+  if (memoryOnly) notice(mode === 'hybrid' ? 'Hybrid · apps and sources last for this session only.' : 'Storage unavailable or damaged. Changes last for this session only.');
 })();

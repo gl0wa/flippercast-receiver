@@ -199,11 +199,23 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   assert.ok(await page.evaluate(() => document.querySelector('main').scrollTop > 0));
   await input('ok back');
   assert.equal((await state()).appId,'org.test.app60');
+  await page.addInitScript(() => {
+    Object.defineProperty(window, 'localStorage', {get() {
+      window.triedStorage = true;
+      throw new Error('Forbidden persistence on Cast');
+    }});
+  });
   await page.goto('https://tv.invalid/wrapper');
   const frame = page.frames()[1];
   await frame.waitForSelector('.card:focus',{timeout:2500});
   assert.match(await frame.locator('#mode').innerText(),/Hybrid/);
   await page.evaluate(() => document.querySelector('iframe').contentWindow.postMessage({v:1,type:'input',key:'right'},location.origin));
   await frame.waitForFunction(() => FlipperCastTV.state().appId?.endsWith('.player'),null,{timeout:2500});
+  await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'ok'}));
+  await frame.locator('#b-install').click();
+  await frame.evaluate(async () => {
+    for (const key of ['right','ok']) await FlipperCastTV.receive({v:1,type:'input',key});
+  });
+  assert.equal(await frame.evaluate(() => Boolean(window.triedStorage)),false);
   assert.deepEqual(failures,[]);
 });

@@ -13,11 +13,14 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: node --test tests/*.test.mjs
+      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium
+        working-directory: web/phone
+      - run: node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
       - run: |
           mkdir public
           cp web/index.html web/frame.mjs web/channel.mjs public/
-          if test -f web/tv/index.html; then cp -R web/tv public/; fi
+          mkdir public/tv
+          cp web/tv/*.js web/tv/*.css web/tv/*.png web/tv/index.html web/tv/THIRD_PARTY.txt public/tv/
           test -z "$(find public -type l)"
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         if: github.ref == 'refs/heads/main'
