@@ -138,7 +138,7 @@ final class LanServer implements Closeable {
                 return error(404, "missing asset");
             }
         }
-        if (!parts[0].equals("POST") || !path.matches("/api/(pair|status|message|state|revoke)"))
+        if (!parts[0].equals("POST") || !path.matches("/api/(pair|status|message|state|poll|revoke)"))
             return error(404, "unknown endpoint");
         if (!fields.getOrDefault("content-type","").split(";", 2)[0].trim()
                 .equalsIgnoreCase("application/json")) return error(415, "expected JSON");

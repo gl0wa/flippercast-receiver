@@ -72,3 +72,12 @@ request. Redirects, proxies, DNS names and alternate ports are unsupported.
 The TV sends player requests through the renderer's flippercast event and
 receives player updates for the one selected track. Seeking depends on the
 ESP retaining the requested bytes. Revoking the sender stops the player.
+
+ESP may POST `/api/poll` with bearer and `{}` every 1.5 seconds. Returns
+200 with one TV `request` envelope, otherwise the latest `state` (maximum
+511 UTF-8 bytes). Each session has a four-request queue, expires entries
+after 10 seconds, and receives only requests emitted during that session.
+Actions include scan, pair, cancel, forget, player and package. A cancel
+supersedes queued pairing. Treat feedback as untrusted. Never execute a
+privileged operation solely on the basis of this response. Pairing status
+can be sent with `{"v":1,"type":"status","ble":"pairing"}`.

@@ -148,8 +148,9 @@ public final class TvActivity extends Activity {
             if ("state".equals(type)) {
                 state = json;
                 if (bridge != null) bridge.updateState(json);
-            } else if ("request".equals(type) && "player".equals(Wire.string(event, "action"))) {
-                player.command(event);
+            } else if ("request".equals(type)) {
+                if (bridge != null) bridge.enqueue(event);
+                if ("player".equals(Wire.string(event, "action"))) player.command(event);
             }
         } catch (IOException | IllegalArgumentException ignored) {}
     }

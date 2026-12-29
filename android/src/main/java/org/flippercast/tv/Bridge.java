@@ -5,6 +5,9 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.net.InetAddress;
 import java.security.SecureRandom;
+import java.nio.charset.StandardCharsets;
+import java.util.ArrayDeque;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -18,7 +21,8 @@ final class Bridge {
     record Panel(String code, String name, String compare, int seconds, int sessions) {}
     private record Pending(String ticket, String name, long until, InetAddress peer, boolean approved) {}
 
-    private record Session(InetAddress peer, long until) {}
+    private record Command(String action, String json, long until) {}
+    private record Session(InetAddress peer, long until, ArrayDeque<Command> commands) {}
     record Stream(InetAddress peer, String path, String owner) {}
     private final Consumer<Stream> media;
     private final Map<String, Session> sessions = new HashMap<>();
@@ -90,6 +94,23 @@ final class Bridge {
         sessions.clear();
     }
 
+    // TV requests are short-lived and scoped to sessions present when the request was made.
+    synchronized void enqueue(JsonObject event) {
+        long now = expire();
+        integer(event.get("v"), 1, 1);
+        check("request".equals(string(event, "type")));
+        String action = string(event, "action");
+        if (!Arrays.asList("scan", "pair", "cancel", "forget", "player", "package").contains(action)) return;
+        String json = JSON.toJson(event);
+        if (json.getBytes(StandardCharsets.UTF_8).length > 511) return;
+        for (Session session : sessions.values()) {
+            ArrayDeque<Command> queue = session.commands;
+            queue.removeIf(c -> c.until <= now || (action.equals("cancel") && c.action.equals("pair")));
+            if (queue.size() >= 4) queue.removeFirst();
+            queue.addLast(new Command(action, json, now + 10000));
+        }
+    }
+
     synchronized void updateState(String raw) {
         if (raw == null || raw.length() > 4096) return;
         try {
@@ -102,7 +123,8 @@ final class Bridge {
                 check(value == null || value.isJsonNull() || value.isJsonPrimitive());
                 clean.add(key, value);
             }
-            state = JSON.toJson(clean);
+            String value = JSON.toJson(clean);
+            if (value.getBytes(StandardCharsets.UTF_8).length <= 511) state = value;
         } catch (IOException | RuntimeException ignored) {
             // A malformed renderer update never replaces the last valid selection.
         }
@@ -145,9 +167,16 @@ final class Bridge {
                     if (!pending.approved) return new Reply(202, "{\"status\":\"pending\"}");
                     pending = null;
                     String token = secret();
-                    sessions.put(token, new Session(peer, now + 3600000));
+                    sessions.put(token, new Session(peer, now + 3600000, new ArrayDeque<>()));
                     return new Reply(200, "{\"status\":\"paired\",\"token\":\"" +
                             token + "\",\"expiresIn\":3600}");
+                case "/api/poll":
+                    ArrayDeque<Command> queue = sessions.get(bearer).commands;
+                    while (!queue.isEmpty()) {
+                        Command command = queue.removeFirst();
+                        if (command.until > now) return new Reply(200, command.json);
+                    }
+                    return new Reply(200, state);
                 case "/api/state": return new Reply(200, state);
                 case "/api/revoke":
                     sessions.remove(bearer);

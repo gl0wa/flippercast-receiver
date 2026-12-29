@@ -104,6 +104,48 @@ public class BridgeTest {
         assertEquals(200, send(token, "{\"v\":1,\"type\":\"signal\",\"band\":\"wifi\",\"ms\":123,\"channels\":[[1,3,-58]]}"));
     }
 
+    @Test public void espCapabilitiesAndSignals() throws Exception {
+        String token = auth();
+        String caps = """
+                {"v":1,"type":"capabilities","capabilities":{"schemaVersion":"1.0.0","runtime":"1.0.0",
+                "sdk":"1.0.0","board":"esp32-s2","mode":"local","permissions":["signal.wifi",
+                "signal.subghz","controller.input","player.sd"]}}
+                """;
+        assertEquals(200, send(token,caps));
+        assertEquals(400, send(token,caps.replace("local","hybrid")));
+        assertEquals(200, send(token,"""
+                {"v":1,"type":"signal","band":"subghz","frequency":433920000,"rssi":-87}
+                """));
+        assertEquals(200, send(token,"""
+                {"v":1,"type":"tracks","tracks":[{"id":"selected","title":"Selected MP3"}]}
+                """));
+        assertEquals(200, send(token,"""
+                {"v":1,"type":"status","ble":"pairing"}
+                """));
+        assertEquals(400, send(token,"""
+                {"v":1,"type":"status","ble":"pairing","details":"other"}
+                """));
+    }
+
+    @Test public void pollingIsScopedBoundedAndExpires() throws Exception {
+        String token = auth();
+        String poll = "/api/poll";
+        String scan = """
+                {"v":1,"type":"request","action":"scan","band":"wifi"}""";
+        assertEquals(401, bridge.request(poll,null,"{}",peer).status());
+        bridge.enqueue(Wire.parse(scan));
+        String newer = auth();
+        assertTrue(bridge.request(poll,newer,"{}",peer).body().contains("starting"));
+        assertEquals(scan, bridge.request(poll,token,"{}",peer).body());
+        assertTrue(bridge.request(poll,token,"{}",peer).body().contains("starting"));
+        bridge.enqueue(Wire.parse(scan));
+        time += 10000;
+        assertTrue(bridge.request(poll,token,"{}",peer).body().contains("starting"));
+        bridge.enqueue(Wire.parse(scan.replace("scan","pair")));
+        bridge.enqueue(Wire.parse(scan.replace("scan","cancel")));
+        assertTrue(bridge.request(poll,token,"{}",peer).body().contains("cancel"));
+    }
+
     @Test public void mediaOnlyOnSamePrivateSenderAndNeverSentToWebView() throws Exception {
         String token = auth();
         String event = "{\"v\":1,\"type\":\"media\",\"url\":\"http://10.0.0.2:8788/media/" + "f".repeat(32) + "\"}";

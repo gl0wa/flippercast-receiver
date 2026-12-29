@@ -130,6 +130,9 @@ final class Wire {
                         Arrays.asList("signal.wifi","signal.subghz","controller.input","player.sd")
                             .contains(grant.getAsString()));
                 break;
+            case "status":
+                check(event.size() == 3 && string(event, "ble").matches("[ -~]{1,40}"));
+                break;
             case "tracks":
                 JsonArray tracks = array(event.get("tracks"));
                 check(event.size() == 3 && tracks.size() == 1 && tracks.get(0) instanceof JsonObject);
