@@ -39,3 +39,10 @@ for(const fault of ['none','timeout','offset','digest','abort','size','disconnec
   await put('end')
   assert.equal(events.find(x=>x.type==='package')?.package.name,fault==='none'?'café':undefined)
 })
+import {mediaURL} from '../web/channel.mjs'
+test('media capabilities reject alternate encodings and remote origins',()=>{
+  const path=':8788/media/'+'a'.repeat(32)
+  for(const host of ['192.168.10.2','10.1.1.9','172.31.10.9']) assert.ok(mediaURL('http://'+host+path))
+  for(const host of ['10.0.0.299','10.01.1.9','127.0.0.1','172.32.0.1','localhost','10.1.1.1@example.org','169.254.169.254']) assert.ok(!mediaURL('http://'+host+path))
+  assert.ok(!mediaURL('http://10.1.1.1'+path+'?other'))
+})
