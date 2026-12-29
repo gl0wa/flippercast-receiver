@@ -1,9 +1,14 @@
 package org.flippercast.tv;
 
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 import org.junit.*;
 import java.io.*;
 import java.net.*;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.List;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.*;
@@ -63,6 +68,47 @@ public class LanServerTest {
         head += "Content-Type: application/json\r\n";
         assertTrue(exchange(head + "Content-Length: 500000\r\n\r\n").startsWith("HTTP/1.1 413"));
         assertTrue(exchange(head + "Content-Length: 2\r\nContent-Length: 2\r\n\r\n{}").startsWith("HTTP/1.1 400"));
+    }
+
+    private String pair(String name) throws Exception {
+        bridge.open();
+        String challenge = "{\"code\":\"" + bridge.panel().code() + "\",\"name\":\"" + name + "\"}";
+        String ticket = Wire.string(Wire.parse(post("pair",challenge,null,202)), "ticket");
+        assertTrue(bridge.approve(ticket.substring(0,6)));
+        String poll = "{\"ticket\":\"" + ticket + "\"}";
+        return Wire.string(Wire.parse(post("status",poll,null,200)), "token");
+    }
+
+    @Test public void sdRoundTripMatchesBundledReleaseBytesOverHttp() throws Exception {
+        String source = new String(Files.readAllBytes(Path.of("build/receiver-assets/tv/snapshot.js")), UTF_8);
+        String json = source.substring(source.indexOf('['), source.lastIndexOf(']') + 1);
+        JsonObject files = JsonParser.parseString(json).getAsJsonArray().get(0)
+                .getAsJsonObject().getAsJsonObject("files");
+        String hash = files.keySet().iterator().next();
+        String raw = Wire.string(files, hash);
+        String phone = pair("Phone"), esp = pair("FlipperCast");
+        post("message", "{\"v\":1,\"type\":\"sd_offer\",\"raw\":" + Wire.JSON.toJson(raw) + "}", phone, 200);
+        JsonObject metadata = Wire.parse(post("poll", "{}", esp, 200));
+        assertEquals(hash, Wire.string(metadata, "sha256"));
+        assertEquals(raw.getBytes(UTF_8).length, metadata.get("size").getAsInt());
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        while (bytes.size() < metadata.get("size").getAsInt()) {
+            String request = "{\"v\":1,\"type\":\"sd_get\",\"sha256\":\"" + hash +
+                    "\",\"offset\":" + bytes.size() + "}";
+            String response = post("message", request, esp, 200);
+            assertTrue(response.getBytes(UTF_8).length <= 511);
+            JsonObject data = Wire.parse(response);
+            assertEquals(bytes.size(), data.get("offset").getAsInt());
+            byte[] chunk = Base64.getDecoder().decode(Wire.string(data, "data"));
+            assertTrue(chunk.length > 0 && chunk.length <= 240);
+            bytes.write(chunk);
+        }
+        assertArrayEquals(raw.getBytes(UTF_8), bytes.toByteArray());
+        post("message", "{\"v\":1,\"type\":\"sd_result\",\"sha256\":\"" + hash +
+                "\",\"status\":\"installed\"}", esp, 200);
+        assertEquals("installed", Wire.string(Wire.parse(post("state", "{}", phone, 200)), "sdStatus"));
+        assertFalse(Wire.parse(post("state", "{}", esp, 200)).has("sdStatus"));
+        assertTrue(inbox.isEmpty());
     }
 
     @Test public void endToEndApprovalAndRevocation() throws Exception {

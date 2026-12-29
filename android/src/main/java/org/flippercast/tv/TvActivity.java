@@ -136,7 +136,10 @@ public final class TvActivity extends Activity {
         if (!running) return;
         Lan current = findLan();
         if (!Objects.equals(lan, current)) connect(current);
-        if (bridge != null) player.tick(bridge);
+        if (bridge != null) {
+            bridge.expire();
+            player.tick(bridge);
+        }
         if (visible()) refresh();
         main.postDelayed(ticker, 1000);
     }
@@ -192,7 +195,8 @@ public final class TvActivity extends Activity {
         Bridge.Panel panel = bridge.panel();
         comparison = panel.compare();
         if (comparison != null) {
-            heading.setText("Allow this controller?");
+            heading.setText(Bridge.ESP_NAME.equals(panel.name())
+                    ? "Allow ESP input and SD downloads?" : "Allow this controller?");
             info.setText(panel.name() + "   ·   Input, files and RSSI samples\nMatch these characters   " + comparison +
                     "\nExpires in " + panel.seconds() + " seconds");
             actions.setText("OK   Allow       Back   Deny");
