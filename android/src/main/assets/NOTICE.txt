@@ -1,0 +1,8 @@
+FlipperCast TV uses the following Apache License 2.0 components.
+See Apache-2.0.txt for terms.
+ZXing core 3.5.4, ZXing authors, https://github.com/zxing/zxing
+Gson 2.11.0, Google, https://github.com/google/gson
+Error Prone annotations 2.27.0, Google, https://github.com/google/error-prone
+Kotlin stdlib 2.2.10, JetBrains, https://github.com/JetBrains/kotlin
+JetBrains annotations 13.0, JetBrains, https://github.com/JetBrains/java-annotations
+See phone/THIRD_PARTY.txt and tv/THIRD_PARTY.txt for bundled web notices.
