@@ -48,6 +48,21 @@ library. Export original files first. No release signing key is stored here.
    camera access may be unavailable on HTTP. Use the system QR scanner
    or type a code. Do not expose port 8787 outside the trusted LAN.
 
+## Transfer a package to Flipper microSD
+
+Pair the phone and the FlipperCast ESP bridge separately. Compare the
+displayed ticket on each device. In the phone companion, inspect the
+publisher, permissions and hash, then confirm the SD offer. Within two
+minutes choose **Receive** on the Flipper and review the package there
+before approving installation. Check the phone for the device's result.
+A TV installation and a Flipper microSD installation are separate actions.
+
+The [SD protocol](API.md#phone-to-flipper-microsd) uses the same local
+HTTP server. The CI unit tests include a loopback transfer of an actual
+bundled package with a simulated ESP and installation report, plus tests
+of exact byte boundaries, expiry, invalid requests and revocation. They
+do not exercise UART, hardware or physical card writes.
+
 ## Network and platform boundaries
 
 The APK contains the phone and TV bundles with their notices. The virtual

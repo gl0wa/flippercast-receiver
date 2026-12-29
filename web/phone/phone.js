@@ -1,4 +1,4 @@
-import { $, el, box, button, icon, note, task, tell } from './ui.js';
+import { $, el, box, button, icon, note, task, tell, sheet, title, artwork } from './ui.js';
 import { library } from './library.js';
 import { studio } from './studio.js';
 
@@ -8,6 +8,55 @@ const sessionKey = 'flippercast.session.1';
 const fromQR = new URLSearchParams(location.hash.slice(1)).get('code');
 if (location.hash) history.replaceState(null, '', location.pathname + location.search);
 let session, pending = false, polling = false;
+let offer;
+const sdMessages = {
+  pending: 'Waiting for Flipper. Choose Receive within two minutes, compare the package and approve on the Flipper.',
+  installed: 'Flipper reported installation on microSD.',
+  rejected: 'Flipper declined the installation.',
+  failed: 'Transfer failed. Check the bridge and microSD space before retrying.',
+  expired: 'Offer expired without a result. Check the Flipper before trying again.',
+};
+
+function displayOffer() {
+  const message = offer ? sdMessages[offer.status] : '';
+  for (const target of document.querySelectorAll('.sd-status')) {
+    if (target.textContent !== message) target.textContent = message;
+  }
+}
+
+function syncOffer(status) {
+  if (['pending', 'installed', 'rejected', 'failed'].includes(status)) {
+    if (offer?.status !== status) offer = { status, until: Date.now() + 120000 };
+  } else if (offer?.status === 'pending' && Date.now() >= offer.until) {
+    offer = { status: 'expired' };
+  }
+  displayOffer();
+}
+
+function reviewSD(bytes, release, publisher) {
+  const m = release.manifest;
+  const auth = session;
+  const confirm = task('Confirm SD offer', async () => {
+    if (!auth || session !== auth) throw Error('Pair again on Remote, then reopen this package.');
+    if (offer?.status === 'pending') throw Error('An SD offer is already pending. Check the Flipper.');
+    await send('sd_offer', new TextDecoder('utf-8', { fatal: true }).decode(bytes));
+    if (session !== auth) return;
+    offer = { status: 'pending', until: Date.now() + 120000 };
+    if (confirm.isConnected && $('dialog').open) {
+      sheet('Flipper SD transfer', title(m.name), el('p', { className: 'sd-status', role: 'status' }),
+        note('Track the result on Remote if you close this window. Closing does not cancel the offer.'));
+    }
+    displayOffer();
+  });
+  sheet('Review SD offer',
+    box('row start', artwork(m.artwork), box('grow', title(m.name), note(m.id + ' · v' + m.version))),
+    note(publisher + ' · Author ' + m.author), note(m.source),
+    box('notice', el('strong', {}, 'Permissions · ' + (m.permissions.join(', ') || 'None'))),
+    note(m.boards.join(', ') + ' · ' + m.modes.join(', ') + ' · ' + release.size + ' bytes'),
+    el('code', {}, 'SHA-256 ' + release.sha256),
+    note('This shares the package through the paired TV for two minutes. Choose Receive on the Flipper, then review and approve the microSD write there.'),
+    confirm);
+}
 try {
   const saved = JSON.parse(sessionStorage.getItem(sessionKey));
   if (saved?.expires > Date.now() && typeof saved.token === 'string') session = saved;
@@ -33,6 +82,9 @@ $('#connection').onclick = () => {
 
 function clearSession() {
   session = null;
+  offer = null;
+  if ($('dialog .sd-status')) $('dialog').close();
+  displayOffer();
   try { sessionStorage.removeItem(sessionKey); } catch { /* Memory only. */ }
   render();
 }
@@ -49,10 +101,11 @@ async function post(path, body, auth) {
     });
     if (response.status === 401 && auth && session === auth) clearSession();
     if (!response.ok) throw Error(({
+      400: body.type === 'sd_offer' ? 'The TV rejected this SD offer. Check the package and receiver version.' : 'Invalid request.',
       401: auth ? 'Session ended. Open Remote to pair again.' : 'Code expired or denied. Get a fresh code on TV.',
       403: 'Open the address shown on TV to pair.',
       404: 'Open this page from the local TV pairing QR.',
-      409: 'A request is pending. Decline it on TV or wait one minute.',
+      409: body.type === 'sd_offer' ? 'Another SD transfer is pending. Finish it or wait two minutes.' : 'A request is pending. Decline it on TV or wait one minute.',
       413: 'This message exceeds the TV size limit.',
       429: 'Too many requests. Wait a minute before retrying.',
     })[response.status] || 'TV request failed (' + response.status + '). Try again.');
@@ -117,8 +170,13 @@ async function checkSession() {
   polling = true;
   const auth = session;
   try {
+    // A state request started before a new offer may report the previous result.
+    const previous = offer;
     const data = await post('state', {}, auth);
-    if (auth === session) showSelection(data);
+    if (auth === session) {
+      showSelection(data);
+      if (previous === offer && data?.v === 1 && data.type === 'state') syncOffer(data.sdStatus);
+    }
   } catch (error) {
     if (session === auth) $('#selection').textContent = 'Reconnecting… Check Wi-Fi and the TV app.';
     else if (!session) tell(error.message);
@@ -155,6 +213,7 @@ function render() {
       const result = await post('revoke', {}, session);
       if (result.ok) clearSession();
     }, 'danger')), el('p', { id: 'selection' }, 'Waiting for TV…'),
+    el('p', { className: 'sd-status', role: 'status' }),
     note('Expires at ' + until + '. Press Left on the TV pairing panel to revoke all phones.'),
     button('Forget on this phone', () => {
       clearSession();
@@ -176,8 +235,8 @@ function render() {
   }
 }
 render();
-library($('#library'), send, () => !!session);
-studio($('#studio'), send);
+library($('#library'), send, () => !!session, reviewSD);
+studio($('#studio'), send, reviewSD);
 if (!session && /^\d{6}$/.test(fromQR)) {
   $('#code').value = fromQR;
   pair(fromQR);

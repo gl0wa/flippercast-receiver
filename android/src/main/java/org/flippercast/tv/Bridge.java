@@ -4,10 +4,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.net.InetAddress;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.security.SecureRandom;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -22,7 +25,69 @@ final class Bridge {
     private record Pending(String ticket, String name, long until, InetAddress peer, boolean approved) {}
 
     private record Command(String action, String json, long until) {}
-    private record Session(InetAddress peer, long until, ArrayDeque<Command> commands) {}
+    static final String ESP_NAME = "FlipperCast";
+
+    private static final class Session {
+        final InetAddress peer;
+        final long until;
+        final boolean esp;
+        final ArrayDeque<Command> commands = new ArrayDeque<>();
+        String sdStatus;
+
+        Session(Pending pairing, long until) {
+            peer = pairing.peer;
+            esp = ESP_NAME.equals(pairing.name);
+            this.until = until;
+        }
+    }
+
+    // One memory-only package per TV. Only the approved recipient that polled the
+    // metadata may request bytes. The SDK and install decisions stay on the endpoints.
+    private static final class SdOffer {
+        final String sender;
+        final byte[] bytes;
+        final String digest;
+        final long until;
+        int sent;
+        String recipient;
+        long announceAt;
+
+        SdOffer(String sender, String raw, long now) {
+            check(!raw.isEmpty() && raw.length() <= 16384 && StandardCharsets.UTF_8.newEncoder().canEncode(raw));
+            bytes = raw.getBytes(StandardCharsets.UTF_8);
+            check(bytes.length <= 16384);
+            this.sender = sender;
+            until = now + 120000;
+            announceAt = now;
+            try {
+                digest = hex(MessageDigest.getInstance("SHA-256").digest(bytes));
+            } catch (NoSuchAlgorithmException impossible) {
+                throw new AssertionError(impossible);
+            }
+        }
+
+        Reply announce(String token, long now) {
+            if (now < announceAt || sent != 0 || (recipient != null && !recipient.equals(token)))
+                return null;
+            recipient = token;
+            announceAt = now + 10000;
+            return new Reply(200, "{\"v\":1,\"type\":\"sd_offer\",\"size\":" + bytes.length +
+                    ",\"sha256\":\"" + digest + "\"}");
+        }
+
+        Reply data(JsonObject payload) {
+            integer(payload.get("offset"), 0, bytes.length - 1);
+            int start = payload.get("offset").getAsInt();
+            check(start <= sent); // Permit retries, never skip unread bytes.
+            int end = Math.min(start + 240, bytes.length);
+            String data = Base64.getEncoder().encodeToString(Arrays.copyOfRange(bytes, start, end));
+            sent = Math.max(sent, end);
+            return new Reply(200, "{\"v\":1,\"type\":\"sd_data\",\"offset\":" + start +
+                    ",\"data\":\"" + data + "\"}");
+        }
+    }
+
+    private SdOffer offer;
     record Stream(InetAddress peer, String path, String owner) {}
     private final Consumer<Stream> media;
     private final Map<String, Session> sessions = new HashMap<>();
@@ -46,16 +111,31 @@ final class Bridge {
     private String secret() {
         byte[] bytes = new byte[16];
         random.nextBytes(bytes);
-        StringBuilder text = new StringBuilder(32);
+        return hex(bytes);
+    }
+
+    private static String hex(byte[] bytes) {
+        StringBuilder text = new StringBuilder(bytes.length * 2);
         for (byte b : bytes) text.append(String.format(Locale.ROOT, "%02x", b));
         return text.toString();
     }
 
-    private long expire() {
+    private void finishOffer(String status) {
+        Session owner = sessions.get(offer.sender);
+        if (owner != null) owner.sdStatus = status;
+        Arrays.fill(offer.bytes, (byte) 0);
+        offer = null;
+    }
+
+    synchronized long expire() {
         long now = clock.getAsLong();
         if (now >= codeUntil) code = null;
         if (pending != null && pending.until <= now) pending = null;
         sessions.values().removeIf(session -> session.until <= now);
+        if (offer != null && (now >= offer.until || !sessions.containsKey(offer.sender)
+                || (offer.recipient != null && !sessions.containsKey(offer.recipient)))) {
+            finishOffer("failed");
+        }
         return now;
     }
 
@@ -91,6 +171,7 @@ final class Bridge {
 
     synchronized void revokeAll() {
         cancel();
+        if (offer != null) finishOffer("failed");
         sessions.clear();
     }
 
@@ -139,6 +220,30 @@ final class Bridge {
         return stream != null && sessions.containsKey(stream.owner);
     }
 
+    private Reply sdMessage(String bearer, String type, JsonObject payload, long now) {
+        integer(payload.get("v"), 1, 1);
+        if ("sd_offer".equals(type)) {
+            Session sender = sessions.get(bearer);
+            check(!sender.esp && payload.size() == 3);
+            if (offer != null) return error(409, "SD transfer already pending");
+            offer = new SdOffer(bearer, string(payload, "raw"), now);
+            sender.sdStatus = "pending";
+        } else {
+            check(payload.size() == 4 && ("sd_get".equals(type) || "sd_result".equals(type)));
+            String digest = string(payload, "sha256");
+            check(digest.matches("[0-9a-f]{64}"));
+            if (offer == null || !bearer.equals(offer.recipient) || !digest.equals(offer.digest))
+                return error(409, "no matching SD transfer");
+            if ("sd_get".equals(type)) return offer.data(payload);
+            String status = string(payload, "status");
+            check(Arrays.asList("installed", "rejected", "failed").contains(status));
+            if ("installed".equals(status) && offer.sent != offer.bytes.length)
+                return error(409, "incomplete SD transfer");
+            finishOffer(status);
+        }
+        return new Reply(200, "{\"ok\":true}");
+    }
+
     synchronized Reply request(String path, String auth, String body, InetAddress peer) {
         long now = expire();
         String bearer = auth != null && auth.startsWith("Bearer ") ? auth.substring(7) : "";
@@ -165,21 +270,32 @@ final class Bridge {
                     if (pending == null || !pending.peer.equals(peer) || !pending.ticket.equals(string(payload, "ticket")))
                         return error(401, "invalid ticket");
                     if (!pending.approved) return new Reply(202, "{\"status\":\"pending\"}");
-                    pending = null;
                     String token = secret();
-                    sessions.put(token, new Session(peer, now + 3600000, new ArrayDeque<>()));
+                    sessions.put(token, new Session(pending, now + 3600000));
+                    pending = null;
                     return new Reply(200, "{\"status\":\"paired\",\"token\":\"" +
                             token + "\",\"expiresIn\":3600}");
                 case "/api/poll":
-                    ArrayDeque<Command> queue = sessions.get(bearer).commands;
+                    Session session = sessions.get(bearer);
+                    if (session.esp && offer != null) {
+                        Reply announcement = offer.announce(bearer, now);
+                        if (announcement != null) return announcement;
+                    }
+                    ArrayDeque<Command> queue = session.commands;
                     while (!queue.isEmpty()) {
                         Command command = queue.removeFirst();
                         if (command.until > now) return new Reply(200, command.json);
                     }
                     return new Reply(200, state);
-                case "/api/state": return new Reply(200, state);
+                case "/api/state":
+                    String status = sessions.get(bearer).sdStatus;
+                    if (status == null) return new Reply(200, state);
+                    JsonObject selection = parse(state);
+                    selection.addProperty("sdStatus", status);
+                    return new Reply(200, JSON.toJson(selection));
                 case "/api/revoke":
                     sessions.remove(bearer);
+                    expire();
                     break;
                 case "/api/message":
                     if (now >= windowEnd) {
@@ -187,7 +303,9 @@ final class Bridge {
                         windowEnd = now + 1000;
                     }
                     if (++messages > 90) return error(429, "slow down");
-                    if ("media".equals(string(payload, "type"))) {
+                    String type = string(payload, "type");
+                    if (type.startsWith("sd_")) return sdMessage(bearer, type, payload, now);
+                    if ("media".equals(type)) {
                         integer(payload.get("v"), 1, 1);
                         String prefix = "http://" + peer.getHostAddress() + ":8788";
                         String url = string(payload, "url");

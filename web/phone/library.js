@@ -44,7 +44,7 @@ function details(release) {
       el('code', {}, 'SHA-256 ' + release.sha256)));
 }
 
-export function library(root, send, paired) {
+export function library(root, send, paired, reviewSD) {
   let sources = [];
   try {
     const saved = JSON.parse(localStorage.getItem(storage) || '[]');
@@ -175,7 +175,7 @@ export function library(root, send, paired) {
         const cached = files[release.sha256];
         const local = el('input', { type: 'file', accept: '.json,application/json' });
         if (!cached) card.append(field('Choose ' + release.path, local));
-        async function transfer(bytes) {
+        async function transfer(bytes, target) {
           const pkg = await verifyPackage(bytes, release);
           if (!card.isConnected || !$('dialog').open || !sources.includes(source)) return;
           if (!cached) {
@@ -183,12 +183,19 @@ export function library(root, send, paired) {
             store(sources.map(item => item === source ? updated : item));
             manage(updated);
           }
+          if (target === 'cache') {
+            $('#result').textContent = 'Verified ' + pkg.manifest.name + '. Choose a destination below.';
+            return;
+          }
+          if (target === 'sd') return reviewSD(bytes, release, 'Publisher ' + catalog.publisher);
           await send('package', new TextDecoder().decode(bytes));
           sheet('Package queued', title(pkg.manifest.name),
             note('Confirm permissions and install or launch on TV. A transfer alone does not confirm installation.'),
             button('Back to catalogue', () => manage(sources.find(s => s.catalog.id === catalog.id))));
         }
-        card.append(task('Verify & send to TV', async () => transfer(cached ? encode(cached) : await read(local.files[0], limits.package))));
+        const bytes = () => cached ? encode(cached) : read(local.files[0], limits.package);
+        card.append(task('Verify & send to TV', async () => transfer(await bytes(), 'tv')),
+          task('Send to Flipper SD', async () => transfer(await bytes(), 'sd'), ''));
         if (cached) card.append(task('Save package', async () => {
           await verifyPackage(encode(cached), release);
           save(release.path, cached);
@@ -196,7 +203,7 @@ export function library(root, send, paired) {
         else if (source.url) {
           const url = new URL(release.path, address(source.url, true));
           card.append(note('This download contacts ' + url.origin + ' directly. The server may log your IP.'),
-            task('Download, verify & send', async () => transfer(await download(url.href, limits.package)), ''));
+            task('Download & verify', async () => transfer(await download(url.href, limits.package), 'cache'), ''));
         }
         return card;
       }));

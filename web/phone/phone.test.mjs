@@ -36,7 +36,9 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
   const phone = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 448, height: 998 } });
   const errors = [], sent = [], external = [];
-  let active = true;
+  const diceRelease = snapshots[1].catalog.releases[0];
+  const packageURL = new URL(diceRelease.path, example).href;
+  let active = true, sdStatus, sdError;
   for (const page of [phone, tv]) {
     page.setDefaultTimeout(5500);
     page.on('pageerror', error => errors.push(error.message));
@@ -47,6 +49,9 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
       if (origin !== host) {
         external.push(request.url());
         if (request.url() === example) return route.fulfill({ json: snapshots[1].catalog, headers: { 'Access-Control-Allow-Origin': '*' } });
+        if (request.url() === packageURL) return route.fulfill({
+          body: snapshots[1].files[diceRelease.sha256], headers: { 'Access-Control-Allow-Origin': '*' },
+        });
         return route.abort();
       }
       if (!pathname.startsWith('/api/')) {
@@ -63,18 +68,22 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
       if (pathname === '/api/status') {
         assert.equal(payload.ticket, 'ticket-example');
         active = true;
+        sdStatus = undefined;
         return route.fulfill({ json: { status: 'paired', token: 'test-only', expiresIn: 3600 } });
       }
       assert.equal(request.headers().authorization, 'Bearer test-only');
       if (!active) return route.fulfill({ status: 401, json: {} });
       if (pathname === '/api/state') {
         const state = await tv.evaluate(() => window.FlipperCastTV.state());
-        return route.fulfill({ json: { v: 1, type: 'state', ...state } });
+        return route.fulfill({ json: { v: 1, type: 'state', ...state, sdStatus } });
       }
       if (pathname === '/api/revoke') active = false;
       if (pathname === '/api/message') {
         sent.push(payload);
-        await tv.evaluate(data => window.FlipperCastTV.receive(data), payload);
+        if (payload.type === 'sd_offer') {
+          if (sdError) return route.fulfill({ status: sdError, json: { error: 'offer rejected' } });
+          sdStatus = 'pending';
+        } else await tv.evaluate(data => window.FlipperCastTV.receive(data), payload);
       }
       return route.fulfill({ json: { ok: true } });
     });
@@ -91,7 +100,7 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   assert.deepEqual(sent[0], { v: 1, type: 'input', key: 'right' });
 
   await select(phone, 'Studio');
-  await phone.getByLabel('App name').fill('Test Dice');
+  await phone.getByLabel('App name').fill('Test Dice 🎲');
   await phone.getByLabel('Sides').fill('101');
   await select(phone, 'Validate package');
   await phone.locator('.validation').filter({ hasText: 'sides' }).waitFor();
@@ -118,6 +127,38 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await verifyPackage(files[0].buffer, catalog.releases[0]);
   assert.deepEqual(parse('manifest', files[2].buffer), catalog.releases[0].manifest);
   assert.deepEqual(parse('release', files[3].buffer), catalog.releases[0]);
+  const offers = () => sent.filter(message => message.type === 'sd_offer');
+  const sdReview = () => select(phone, 'Send to Flipper SD');
+  const sdConfirm = () => select(phone, 'Confirm SD offer');
+  const result = text => phone.locator('dialog .sd-status').filter({ hasText: text }).waitFor();
+  await sdReview();
+  await phone.getByText('Permissions · None', { exact: true }).waitFor();
+  await phone.getByText('SHA-256 ' + catalog.releases[0].sha256).waitFor();
+  await select(phone, 'Close');
+  assert.equal(offers().length, 0);
+  await sdReview();
+  sdError = 409;
+  await sdConfirm();
+  await phone.getByText(/Another SD transfer/).waitFor();
+  sdError = 400;
+  await sdConfirm();
+  await phone.getByText(/TV rejected this SD offer/).waitFor();
+  sdError = undefined;
+  await sdConfirm();
+  const expectedOffer = { v: 1, type: 'sd_offer', raw: files[0].buffer.toString() };
+  assert.deepEqual(offers().at(-1), expectedOffer);
+  await result('Waiting for Flipper');
+  // A window message can update selection, never an SD acknowledgement.
+  const afterMessage = await phone.evaluate(() => {
+    const data = { v: 1, type: 'state', screen: 'test', sdStatus: 'installed' };
+    window.dispatchEvent(new MessageEvent('message', { source: window, origin: location.origin, data }));
+    return [document.querySelector('#selection').textContent, document.querySelector('dialog .sd-status').textContent];
+  });
+  assert.equal(afterMessage[0], 'test');
+  assert.match(afterMessage[1], /Waiting for Flipper/);
+  sdStatus = 'rejected';
+  await result('declined');
+  await select(phone, 'Close');
   await select(phone, 'Submission guide');
   await button(phone, 'Open GitHub issue form ↗').waitFor();
   await select(phone, 'Close');
@@ -140,6 +181,16 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await select(phone, 'Preview files');
   await select(phone, 'Approve catalogue');
   await select(tv, 'Add source');
+  await sdReview();
+  await phone.getByText(/Publisher My Studio/).waitFor();
+  assert.equal(offers().length, 3);
+  await sdConfirm();
+  assert.deepEqual(offers()[3], expectedOffer);
+  await result('Waiting for Flipper');
+  sdStatus = 'installed';
+  await result('reported installation');
+  await select(phone, 'Close');
+  await phone.locator('.card.source').click();
   await select(phone, 'Verify & send to TV');
   await phone.getByText('Package queued').waitFor();
   assert.equal(sent.at(-1).raw, files[0].buffer.toString());
@@ -154,11 +205,24 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await phone.locator('.card.source').click();
   await select(phone, 'Disable');
   assert.equal(await button(phone, 'Verify & send to TV').count(), 0);
+  assert.equal(await button(phone, 'Send to Flipper SD').count(), 0);
   await select(phone, 'Enable');
   await select(phone, 'Remove');
   await select(phone, 'Confirm removal');
   assert.equal(await phone.locator('.card.source').count(), 0);
 
+  await phone.getByRole('button', { name: /FlipperCast Official/ }).click();
+  await phone.getByLabel('Also send index to TV').uncheck();
+  await select(phone, 'Approve catalogue');
+  await button(phone, 'Send to Flipper SD').first().click();
+  await phone.getByText('Permissions · controller.input', { exact: true }).waitFor();
+  await sdConfirm();
+  await result('Waiting for Flipper');
+  await select(phone, 'Close');
+  sdStatus = 'failed';
+  await select(phone, 'Remote');
+  await phone.locator('#pairing .sd-status').filter({ hasText: 'Transfer failed' }).waitFor();
+  await select(phone, 'Catalogues');
   await select(phone, '+ Add');
   const pasted = phone.getByLabel('Address or pasted JSON');
   await pasted.fill('{"schemaVersion":"1.0.0","schemaVersion":"1.0.0"}');
@@ -174,6 +238,19 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await select(phone, 'Preview catalogue');
   await phone.getByText('Review catalogue').waitFor();
   assert.deepEqual(external, [example]);
+  await phone.getByLabel(/Import changed from/).check();
+  await phone.getByLabel('Also send index to TV').uncheck();
+  const beforeDownload = sent.length;
+  await select(phone, 'Approve catalogue');
+  await sdReview();
+  await phone.getByText('Choose a file first.').waitFor();
+  assert.deepEqual(external, [example]);
+  await select(phone, 'Download & verify');
+  await phone.getByText(/Verified Dice Roller/).waitFor();
+  await sdReview();
+  await phone.getByText('SHA-256 ' + diceRelease.sha256).waitFor();
+  assert.deepEqual(external, [example, packageURL]);
+  assert.equal(sent.length, beforeDownload);
   await select(phone, 'Close');
   for (const width of [320, 360, 412, 448, 800]) {
     await phone.setViewportSize({ width, height: 812 });
@@ -192,6 +269,7 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await phone.locator('#code').fill('012345');
   await select(phone, 'Pair TV');
   await button(phone, 'Revoke').waitFor();
+  assert.equal(await phone.locator('#pairing .sd-status').textContent(), '');
   active = false;
   await button(phone, 'Pair TV').waitFor();
   assert.deepEqual(errors, []);

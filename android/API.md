@@ -81,3 +81,45 @@ Actions include scan, pair, cancel, forget, player and package. A cancel
 supersedes queued pairing. Treat feedback as untrusted. Never execute a
 privileged operation solely on the basis of this response. Pairing status
 can be sent with `{"v":1,"type":"status","ble":"pairing"}`.
+
+## Phone to Flipper microSD
+
+Use the existing authenticated endpoints. The phone and ESP pair separately.
+The ESP uses the exact pairing name `FlipperCast`. This asks the TV user to
+allow ESP input and SD downloads. A name is a requested role, not proof of
+device identity. Match the ticket on the physical device before approving.
+Use only a trusted LAN and revoke old pairings before sharing a private package.
+
+1. After explicit package review, the phone POSTs to `/api/message` with
+   `{"v":1,"type":"sd_offer","raw":"..."}`. The string contains 1–16384
+   UTF-8 bytes of original package text, including whitespace. The TV keeps
+   one package in memory for 120 seconds from receipt. A 200 response with
+   `{"ok":true}` acknowledges the offer. A competing offer returns 409.
+2. The first approved ESP to POST `/api/poll` with `{}` receives only
+   `{"v":1,"type":"sd_offer","size":N,"sha256":"<64 lowercase hex>"}`.
+   The TV binds that offer to this ESP token. It repeats metadata at most
+   every 10 seconds until the first read, leaving ordinary commands and
+   state available on intervening polls. The ESP forwards metadata to UART.
+3. Only when the user selects **Receive** on the Flipper, the ESP relays
+   `{"v":1,"type":"sd_get","sha256":"...","offset":0}` to `/api/message`.
+   The response is `{"v":1,"type":"sd_data","offset":0,"data":"..."}`.
+   Decode standard padded Base64 to get up to 240 bytes. Advance by the
+   decoded length. Offsets count bytes from zero. Retries are allowed,
+   gaps and offsets at or beyond the size are rejected. Reassemble before
+   decoding UTF-8. Each SD response fits the 511-byte UART payload limit.
+4. The Flipper verifies size and SHA-256, validates the package and asks
+   the user to approve an install before writing to microSD. It reports
+   `{"v":1,"type":"sd_result","sha256":"...","status":"installed"}`
+   through the same ESP and endpoint. Other results are `rejected` and
+   `failed`. Android refuses `installed` before it has served all bytes.
+   The report is the device's claim and does not attest to a physical write.
+5. The originating phone's `/api/state` includes `sdStatus` with `pending`
+   or the terminal status until its next offer or session end. Other
+   sessions and `/api/poll` never receive this field. Timeout or recipient
+   revocation reports `failed`. Completion, expiry, revocation of either
+   token and app shutdown discard the bytes. Requests never extend the deadline.
+
+Malformed SD messages return 400, conflicts such as a stale digest or
+wrong recipient return 409, and invalid sessions still return 401. The
+ESP handles UART error reporting. These envelopes never enter the TV
+renderer. There is no automatic fetch, installation or USB operation.

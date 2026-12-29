@@ -6,33 +6,34 @@ let receiver, ready = false
 function send(namespace,id,data) {
   if (receiver && id) receiver.sendCustomMessage(namespace,id,data)
 }
-let media, audio
+let media, player, active = false
 function stopAudio() {
-  if (audio) {
-    const old = audio
-    audio = null
-    old.pause()
-    old.removeAttribute('src')
-    old.load()
+  if (active) {
+    active = false
+    player.stop()
   }
 }
 function playback(command,position) {
+  if (!player) return
   if (command === 'stop') return stopAudio()
-  if (command === 'pause') return audio?.pause()
-  if (command === 'seek' && audio && Number.isFinite(position)) audio.currentTime = position
-  if (command !== 'play' || !media || Date.now() >= media.expires) return
-  if (!audio) {
-    const track = audio = new Audio()
-    const update = () => {
-      if (audio !== track) return
-      deliver({v:1,type:'player',id:'sd',playing:!track.paused,position:track.currentTime,
-        duration:Number.isFinite(track.duration)?track.duration:0,ended:track.ended,
-        error:track.error?'LAN playback unavailable':undefined})
-    }
-    for (const event of ['timeupdate','playing','pause','error','ended']) track.addEventListener(event,update)
-    track.src = media.url
-  }
-  audio.play().catch(()=>deliver({v:1,type:'player',id:'sd',error:'LAN playback blocked'}))
+  if (command === 'pause' && active) return player.pause()
+  if (command === 'seek' && active && Number.isFinite(position) && position >= 0) return player.seek(position)
+  if (command !== 'play' || !media) return
+  if (active) return player.play()
+  const failed = () => deliver({v:1,type:'player',id:'sd',error:'LAN stream unavailable'})
+  if (Date.now() >= media.expires) return failed()
+  const messages = cast.framework.messages
+  const request = new messages.LoadRequestData()
+  request.media = new messages.MediaInformation()
+  request.media.contentId = media.url
+  request.media.contentType = 'audio/mpeg'
+  request.media.streamType = messages.StreamType.BUFFERED
+  request.autoplay = true
+  const selected = media
+  active = true
+  player.load(request).catch(()=>{
+    if (media === selected && active) { active = false; failed() }
+  })
 }
 function deliver(data) {
   if (data.type === 'media') {
@@ -71,7 +72,19 @@ script.onload = () => {
     if (channel.owner === e.senderId) { stopAudio(); media = null }
     channel.disconnect(e.senderId)
   })
-  const player = receiver.getPlayerManager()
+  player = receiver.getPlayerManager()
+  // Do not admit unrelated media LOADs to the registered receiver.
+  player.setMessageInterceptor(caf.messages.MessageType.LOAD, request =>
+    active && media && request.media?.contentId === media.url ? request : null)
+  player.addEventListener(caf.events.EventType.MEDIA_FINISHED,()=>{
+    if (!active) return
+    active = false
+    deliver({v:1,type:'player',id:'sd',ended:true})
+  })
+  setInterval(()=>{
+    if (active) deliver({v:1,type:'player',id:'sd',position:player.getCurrentTimeSec(),
+      duration:player.getDurationSec(),playing:player.getPlayerState()==='PLAYING'})
+  },1000)
   for (const key of ['PLAY','PAUSE','QUEUE_NEXT','QUEUE_PREV']) {
     const type = caf.messages.MessageType[key]
     if (type) player.setMessageInterceptor(type,()=>{
@@ -80,7 +93,7 @@ script.onload = () => {
     })
   }
   const options = new caf.CastReceiverOptions()
-  options.disableIdleTimeout = true
+  options.disableIdleTimeout = false
   receiver.start(options)
   status.textContent = 'Waiting for input. Use Flipper controls if the TV does not forward directional keys.'
 }
