@@ -1,0 +1,198 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { chromium } from 'playwright';
+import { verifyPackage, parse } from './sdk.js';
+import { snapshots } from './snapshots.js';
+import { address } from './imports.js';
+
+const host = 'http://192.168.10.11:8787';
+const button = (page, name) => page.getByRole('button', { name, exact: true });
+const select = (page, name) => button(page, name).click();
+const example = 'https://example.org/catalog.json';
+const photo = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAG8AAABvCAYAAADixZ5gAAAAAklEQVR4AewaftIAAAQPSURBVO3BQQ4kuRHAQFLo/3+ZnkveBBSqt9ceGYqwP7iOtLiOtbiOtbiOtbiOtbiOtbiOtbiOtbiOtbiOtbiOtbiO9eEllV+reKLyRsWOyqjYURkVOyq/VvHG4jrW4jrWh3+g4lsqOyqjYqfiicoTlScqo2Kn4lsq31pcx1pcx/rwIypPKp5UPFF5o2KojIqhMiqGyhsqTyp+YXEda3Ed68NfTOUXVEbFE5VR8bdaXMdaXMf68JdRGRU7KqNiR2VU/D9aXMdaXMf68CMVv1AxVN5QGRVPVEbFUBkqo+JJxX/L4jrW4jrWh39A5ddURsVQGRVDZVQMlVExVEbFUBkVQ+WJyv/C4jrW4jqW/cHBVJ5UDJUnFSdYXMdaXMf68JLKqBgqo2KojIqhMip+oWKoDJVRMVRGxY7KqHiiMip2VEbFtxbXsRbXsT78Ayqj4o2KoTIqdlRGxaj4VsW3VEbFqBgqo2JUDJVR8cbiOtbiOtaHf1nFUPlWxVB5UvELFU9UdiqGyq8trmMtrmN9+JepjIodlR2VnYqhMip2VEbFUBkVOyo7FTsqOxVDZVR8a3Eda3Edy/7gSyo7FU9UnlQMlZ2KN1R2KobKGxU7KqNiqOxUvLG4jrW4jvXhJZWdih2VUTEqhsqTiqEyVHYqhspOxU7FjsovVAyVby2uYy2uY314qWJHZVSMih2VnYonFU9UnqiMijcqhsobKr+wuI61uI714V+g8qRiqAyVnYqh8kbFUNlRGRVD5Y2KofKk4luL61iL61gfXlIZFTsVOypDZVTsqOxUDJVRMVSGypOKN1RGxbdURsUbi+tYi+tYH16qGCpPVEbFt1R+oWKo/LeojIqh8q3FdazFdawPL6mMiqEyVJ6ojIo3KnZURsWOyr9JZVTsqPzC4jrW4jqW/cGXVJ5UDJVR8URlVPyCypOKN1SeVAyVUfGtxXWsxXWsDy+pjIqhsqMyKobKqBgqo+KJyqjYUfmWyrcqdip+YXEda3Edy/7gL6KyU7GjslOxozIqnqiMiicqo2KoPKl4Y3Eda3Ed68NLKr9WMSqeqIyKHZVRMSqGyqgYKk9URsWOyqgYKr+wuI61uI714R+o+JbKE5VR8UTlicqTiqGyU/ELFd9aXMdaXMf68CMqTyqeqOyo7KiMiqEyVH5B5Y2KnYqhMireWFzHWlzH+vCXqdhR+VbFUBkV36rYUdlR+bXFdazFdawPfxmVf1PFUHlS8URlR2VU7Kh8a3Eda3Ed68OPVPxCxY7KqBgqv1AxVIbKqBgqo+INlVHxrcV1rMV1rA//gMqvqYyKHZX/tYqhslPxRGVUvLG4jrW4jmV/cB1pcR1rcR1rcR1rcR1rcR1rcR1rcR1rcR1rcR1rcR1rcR3rP2LSFDUnpH4GAAAAAElFTkSuQmCC', 'base64');
+const file = (name, buffer, mimeType = 'application/json') => ({ name, buffer, mimeType });
+
+test('only explicit web imports, no credentials or non-LAN HTTP', () => {
+  for (const url of [example, 'http://10.example.com/', 'http://172.32.0.1/', 'https://192.168.1.1.example.org/'])
+    assert.throws(() => address(url, false));
+  for (const url of ['http://example.org/', 'file:///test', 'https://user@example.com/', example + '?key=123', example + '#test'])
+    assert.throws(() => address(url, true));
+  assert.equal(address(example, true), example);
+  assert.equal(address(host, false), host + '/');
+});
+
+test('both offline snapshots match release manifests and digests', async () => {
+  for (const { catalog, files } of snapshots) {
+    parse('catalog', Buffer.from(JSON.stringify(catalog)));
+    for (const r of catalog.releases) await verifyPackage(Buffer.from(files[r.sha256]), r);
+  }
+});
+
+test('Pixel-sized phone and TV renderer with simulated Android bridge', async t => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
+  const phone = await browser.newPage({ isMobile: true, hasTouch: true, viewport: { width: 448, height: 998 } });
+  const errors = [], sent = [], external = [];
+  let active = true;
+  for (const page of [phone, tv]) {
+    page.setDefaultTimeout(5500);
+    page.on('pageerror', error => errors.push(error.message));
+    page.on('console', msg => { if (msg.text().includes('Content Security Policy')) errors.push(msg.text()); });
+    await page.route('**/*', async route => {
+      const request = route.request();
+      const { origin, pathname } = new URL(request.url());
+      if (origin !== host) {
+        external.push(request.url());
+        if (request.url() === example) return route.fulfill({ json: snapshots[1].catalog, headers: { 'Access-Control-Allow-Origin': '*' } });
+        return route.abort();
+      }
+      if (!pathname.startsWith('/api/')) {
+        const name = pathname === '/' ? 'index.html' : pathname.slice(1);
+        assert.match(name, /^[\w.-]+$/);
+        return route.fulfill({ path: fileURLToPath(new URL((page === tv ? '../tv/' : './') + name, import.meta.url)) });
+      }
+      const payload = request.postDataJSON();
+      assert.equal(request.method(), 'POST');
+      if (pathname === '/api/pair') {
+        if (payload.code !== '012345') return route.fulfill({ status: 401, json: {} });
+        return route.fulfill({ status: 202, json: { status: 'pending', ticket: 'ticket-example', expiresIn: 60 } });
+      }
+      if (pathname === '/api/status') {
+        assert.equal(payload.ticket, 'ticket-example');
+        active = true;
+        return route.fulfill({ json: { status: 'paired', token: 'test-only', expiresIn: 3600 } });
+      }
+      assert.equal(request.headers().authorization, 'Bearer test-only');
+      if (!active) return route.fulfill({ status: 401, json: {} });
+      if (pathname === '/api/state') {
+        const state = await tv.evaluate(() => window.FlipperCastTV.state());
+        return route.fulfill({ json: { v: 1, type: 'state', ...state } });
+      }
+      if (pathname === '/api/revoke') active = false;
+      if (pathname === '/api/message') {
+        sent.push(payload);
+        await tv.evaluate(data => window.FlipperCastTV.receive(data), payload);
+      }
+      return route.fulfill({ json: { ok: true } });
+    });
+  }
+  await tv.goto(host);
+  await phone.goto(host + '/#code=012345');
+  assert.equal(phone.url(), host + '/');
+  await phone.getByText('ticket', { exact: true }).waitFor();
+  await button(phone, 'Revoke').waitFor();
+  assert.equal(await phone.evaluate(() => window.isSecureContext), false);
+  assert.equal(await phone.evaluate(() => localStorage.length), 0);
+  await select(phone, 'Right');
+  await phone.locator('#selection').filter({ hasText: 'Focus' }).waitFor();
+  assert.deepEqual(sent[0], { v: 1, type: 'input', key: 'right' });
+
+  await select(phone, 'Studio');
+  await phone.getByLabel('App name').fill('Test Dice');
+  await phone.getByLabel('Sides').fill('101');
+  await select(phone, 'Validate package');
+  await phone.locator('.validation').filter({ hasText: 'sides' }).waitFor();
+  await phone.getByLabel('Sides').fill('12');
+  await select(phone, 'Validate package');
+  await select(phone, 'Simulate');
+  await select(phone, 'OK');
+  await phone.locator('output').filter({ hasText: /Roll · \d+ = \d+/ }).waitFor();
+  await select(phone, 'Close');
+  await select(phone, 'Preview on TV');
+  await tv.locator('#b-preview').waitFor();
+  await select(tv, 'Allow preview');
+  await tv.getByText('Private preview').waitFor();
+  await select(phone, 'Close');
+  const files = [];
+  for (const name of ['org.example.action.fcp.json', 'catalog.json', 'manifest.json', 'release.json']) {
+    const download = phone.waitForEvent('download');
+    await select(phone, 'Save ' + name);
+    const saved = await download;
+    assert.equal(saved.suggestedFilename(), name);
+    files.push(file(name, await readFile(await saved.path())));
+  }
+  const catalog = parse('catalog', files[1].buffer);
+  await verifyPackage(files[0].buffer, catalog.releases[0]);
+  assert.deepEqual(parse('manifest', files[2].buffer), catalog.releases[0].manifest);
+  assert.deepEqual(parse('release', files[3].buffer), catalog.releases[0]);
+  await select(phone, 'Submission guide');
+  await button(phone, 'Open GitHub issue form ↗').waitFor();
+  await select(phone, 'Close');
+  await select(phone, 'New or import');
+  await phone.getByLabel('Existing package').setInputFiles(files[0]);
+  await select(phone, 'Open package');
+  await select(phone, 'Import artwork');
+  await phone.getByLabel('Manifest JSON').setInputFiles(files[2]);
+  await select(phone, 'Apply artwork');
+
+  await select(phone, 'Catalogues');
+  await select(phone, '+ Add');
+  const picker = phone.getByLabel('Offline index');
+  const tampered = Buffer.from(files[0].buffer);
+  tampered[0] ^= 1;
+  await picker.setInputFiles([file(files[0].name, tampered), files[1]]);
+  await select(phone, 'Preview files');
+  await phone.getByText('SHA-256 mismatch').waitFor();
+  await picker.setInputFiles(files.slice(0, 2));
+  await select(phone, 'Preview files');
+  await select(phone, 'Approve catalogue');
+  await select(tv, 'Add source');
+  await select(phone, 'Verify & send to TV');
+  await phone.getByText('Package queued').waitFor();
+  assert.equal(sent.at(-1).raw, files[0].buffer.toString());
+  await select(tv, 'Install on TV');
+  await tv.locator('#b-confirm').click();
+  await select(tv, 'Open v1.0.0');
+  await select(phone, 'Close');
+  await select(phone, 'Remote');
+  await select(phone, 'OK');
+  await tv.locator('.result').filter({ hasText: /^\d+$/ }).waitFor();
+  await select(phone, 'Catalogues');
+  await phone.locator('.card.source').click();
+  await select(phone, 'Disable');
+  assert.equal(await button(phone, 'Verify & send to TV').count(), 0);
+  await select(phone, 'Enable');
+  await select(phone, 'Remove');
+  await select(phone, 'Confirm removal');
+  assert.equal(await phone.locator('.card.source').count(), 0);
+
+  await select(phone, '+ Add');
+  const pasted = phone.getByLabel('Address or pasted JSON');
+  await pasted.fill('{"schemaVersion":"1.0.0","schemaVersion":"1.0.0"}');
+  await select(phone, 'Preview catalogue');
+  await phone.getByText('Duplicate JSON key').waitFor();
+  await phone.getByLabel('QR photo').setInputFiles(file('qr.png', photo, 'image/png'));
+  await select(phone, 'Read QR');
+  await phone.waitForFunction(url => document.querySelector('dialog textarea')?.value === url, example);
+  await select(phone, 'Preview catalogue');
+  await phone.getByText(/Local mode accepts private/).waitFor();
+  assert.deepEqual(external, []);
+  await phone.getByLabel('Allow web import').check();
+  await select(phone, 'Preview catalogue');
+  await phone.getByText('Review catalogue').waitFor();
+  assert.deepEqual(external, [example]);
+  await select(phone, 'Close');
+  for (const width of [320, 360, 412, 448, 800]) {
+    await phone.setViewportSize({ width, height: 812 });
+    for (const name of ['Studio', 'Catalogues', 'Remote']) {
+      await select(phone, name);
+      assert.equal(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true, name + ' at ' + width);
+    }
+  }
+  await phone.reload();
+  await select(phone, 'Revoke');
+  await button(phone, 'Pair TV').waitFor();
+  assert.equal(active, false);
+  await phone.locator('#code').fill('111111');
+  await select(phone, 'Pair TV');
+  await phone.getByText(/Code expired/).waitFor();
+  await phone.locator('#code').fill('012345');
+  await select(phone, 'Pair TV');
+  await button(phone, 'Revoke').waitFor();
+  active = false;
+  await button(phone, 'Pair TV').waitFor();
+  assert.deepEqual(errors, []);
+});
