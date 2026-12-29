@@ -40,7 +40,7 @@ export class Channel {
     if (namespace !== ns || data.v !== 1) return
     const t = data.type
     if (t === 'input' && !keys.has(data.key)) return
-    if (!['input','signal','pad','status','begin','chunk','end','abort','hello'].includes(t)) return
+    if (!['input','signal','pad','status','media','tracks','player','capabilities','begin','chunk','end','abort','hello'].includes(t)) return
     if (!this.owner && ['abort','chunk','end'].includes(t)) return
     this.owner = id
     this.namespace = ns
@@ -71,9 +71,21 @@ export class Channel {
     if (Array.from(digest,x=>x.toString(16).padStart(2,'0')).join('') !== b.hash) return fail()
     this.buffer = null
     try {
-      const pkg = JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(b.bytes))
-      this.deliver({v:1,type:'package',package:pkg})
+      const raw = new TextDecoder('utf-8',{fatal:true,ignoreBOM:true}).decode(b.bytes)
+      const pkg = JSON.parse(raw)
+      this.deliver({v:1,type:'package',raw,package:pkg})
       reply('done')
     } catch { fail() }
   }
+}
+
+// No hostnames, userinfo, escape sequences, alternate ports or path traversal.
+export function mediaURL(value) {
+  if (typeof value !== 'string' || value.length > 80) return false
+  const match = /^http:\/\/(\d{1,3}(?:\.\d{1,3}){3}):8788\/media\/[a-f0-9]{32}$/.exec(value)
+  if (!match) return false
+  const parts = match[1].split('.').map(Number)
+  const [a,b,,d] = parts
+  return parts.join('.') === match[1] && parts.every(n=>n<256) && d > 0 && d < 255 &&
+    (a===10 || (a===172 && b>=16 && b<32) || (a===192 && b===168))
 }

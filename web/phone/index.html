@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#f6f5f0">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' blob: data:; connect-src 'self' https: http:; base-uri 'none'; form-action 'none'; object-src 'none'">
+  <title>FlipperCast · Phone</title>
+  <link rel="icon" href="mark.svg">
+  <link rel="stylesheet" href="phone.css">
+  <script type="module" src="phone.js"></script>
+</head>
+<body>
+  <header>
+    <img alt="" width="34" height="34" src="mark.svg">
+    <strong>FlipperCast</strong>
+    <button id="connection"><i></i><span>Not paired</span></button>
+  </header>
+  <noscript>Enable JavaScript to use this local remote.</noscript>
+  <main>
+    <section id="remote" aria-label="Remote">
+      <div id="pairing" class="card"></div>
+      <div class="remote-title row">
+        <h1>Remote</h1>
+        <span class="tag">Local TV</span>
+      </div>
+      <div id="controls">
+        <div class="wheel">
+          <button data-key="up" aria-label="Up"></button>
+          <button data-key="left" aria-label="Left"></button>
+          <button data-key="ok">OK</button>
+          <button data-key="right" aria-label="Right"></button>
+          <button data-key="down" aria-label="Down"></button>
+        </div>
+        <div class="transport">
+          <button data-key="back" aria-label="Back"></button>
+          <button data-key="previous" aria-label="Previous"></button>
+          <button data-key="playpause" aria-label="Play or pause"></button>
+          <button data-key="next" aria-label="Next"></button>
+        </div>
+      </div>
+    </section>
+    <section id="library" hidden aria-label="Catalogues"></section>
+    <section id="studio" hidden aria-label="Studio"></section>
+  </main>
+  <nav aria-label="Phone">
+    <button data-tab="remote" aria-current="page">Remote</button>
+    <button data-tab="library">Catalogues</button>
+    <button data-tab="studio">Studio</button>
+  </nav>
+  <dialog aria-labelledby="modal-title"></dialog>
+  <div id="toast" role="status" hidden></div>
+</body>
+</html>

@@ -1,0 +1,13 @@
+{
+  "name": "@gl0wa/flippercast-phone",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "bundle": "node bundle.mjs",
+    "test": "node --test phone.test.mjs"
+  },
+  "devDependencies": {
+    "jsqr": "1.4.0",
+    "playwright": "1.66.1"
+  }
+}
