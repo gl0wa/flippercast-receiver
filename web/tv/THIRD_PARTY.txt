@@ -1,4 +1,4 @@
-https://github.com/gl0wa/flippercast-sdk/tree/e9b390d730b293a6a51ec455b77d7724843baa74
+https://github.com/gl0wa/flippercast-sdk/tree/24af1975e85a58560902ac5b8023e21f40caff58
 MIT License
 
 Copyright (c) 2026 gl0wa
@@ -46,7 +46,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-https://github.com/gl0wa/flippercast-catalog/tree/136c2c1ddd13aa50299313b8f328ac167bfdd52d
+https://github.com/gl0wa/flippercast-catalog/tree/7562a195060f68de3d1a335c14114b6e862ae9af
 MIT License
 
 Copyright (c) 2026 gl0wa
@@ -70,7 +70,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-https://github.com/gl0wa/flippercast-dice/tree/29343484856a907039051c12b6e3a398ce9c766a
+https://github.com/gl0wa/flippercast-dice/tree/036d8650833214fa0d0c5260fdb9a61cecd42a07
 MIT License
 
 Copyright (c) 2026 gl0wa

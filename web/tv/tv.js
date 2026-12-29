@@ -93,6 +93,9 @@
     const old = installed(item.release.manifest.id);
     return old && same(item, old) && versionDelta(item.release.manifest.version, old.release.manifest.version) > 0;
   };
+  function viewType(main) {
+    return main.type === 'signal' ? main.bands[0] : main.type;
+  }
   function artwork(item) {
     // Invalid/unavailable packages get only the catalog's bounded glyph.
     let main;
@@ -108,9 +111,14 @@
   function state() {
     const item = current || document.activeElement?.item;
     return {screen, appId:item?.release.manifest.id || null, focus,
-      sourceId:item?.sourceId || selectedSource?.catalog.id || filter || null};
+      sourceId:item ? item.sourceId : selectedSource?.catalog.id || document.activeElement?.sourceId || filter || null};
   }
   function sync() { post('state', state()); }
+  function gameMode(active) {
+    screen = active ? 'game' : 'app';
+    focus = 0;
+    sync();
+  }
   document.addEventListener('focusin', e => {
     if (e.target.tagName !== 'BUTTON') return;
     focus = controls().indexOf(e.target);
@@ -143,6 +151,14 @@
     const list = controls();
     const active = document.activeElement;
     if (!list.includes(active)) return focusOn();
+    if (get('b-example')) {
+      if (key === 'left' && active === view.querySelector('.copy button')) return focusOn('example');
+      if (key === 'right' && active.id === 'b-example') return view.querySelector('.copy button').focus();
+    }
+    if (get('b-filter')) {
+      if (key === 'right' && active.id === 'b-Education') return focusOn('filter');
+      if (key === 'left' && active.id === 'b-filter') return focusOn('Education');
+    }
     const origin = active.getBoundingClientRect();
     const horizontal = ['left','right'].includes(key);
     const sign = ['left','up'].includes(key) ? -1 : 1;
@@ -258,8 +274,22 @@
         box('good','Requires · ' + permissions(m)),box('warning',[...reasons,...warnings].join(' · ')), options,
         box('source', m.id + ' · ' + m.source),box('source',item.sourceId ? item.sourceId + ' · ' + item.origin : 'Standalone · publisher unverified'),
         box('source','SHA-256 · ' + release.sha256)));
+    const bundled = snapshot.find(s => s.files[release.sha256]);
+    if (bundled) {
+      // Screenshots are receiver assets for the exact bundled examples only.
+      const type = viewType(sdk.parse('package',bytes(bundled.files[release.sha256])).main);
+      content.firstChild.append(button('example','View screenshot', () => {
+        const close = () => { details(item,back); focusOn('example'); };
+        reset('screenshot',close,item);
+        const image = el('img','example');
+        image.src = 'example-' + type + '.png';
+        image.alt = 'Browser preview of ' + m.name;
+        view.append(box('spread',label('Browser example · simulated data'),button('back','Back',close)),image);
+        focusOn('back');
+      }));
+    }
     view.append(content);
-    focusOn();
+    focusOn(options.firstChild.id.slice(2));
   }
   function confirm(heading, description, accept, cancel, item, approve = 'Confirm') {
     reset('confirm', cancel, item);
@@ -296,7 +326,7 @@
     const pkg = await sdk.verifyPackage(bytes(item.raw), item.release);
     if (ticket !== revision || problems(item).length) return;
     reset('app', back, item);
-    running = openView(pkg, {view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview});
+    running = openView(pkg, {view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview,gameMode});
     sync();
   }
   function sourceList(target) {
@@ -311,6 +341,7 @@
       const c = s.catalog;
       const item = button('source-' + c.id, box('summary',box('name',c.name),text(c.publisher + ' · ' + c.source)),
         () => inspect(s), 'sourceRow');
+      item.sourceId = c.id;
       item.append(box('pill', (snapshot.includes(s) ? 'Bundled' : 'Imported') + '  ·  ' + (enabled(s) ? 'Enabled' : 'Disabled')));
       view.append(item);
     }
@@ -348,6 +379,10 @@
     const pinned = snapshot.find(s => s.catalog.id === id);
     if (pinned && !same(identity(pinned.catalog),identity(catalog))) throw Error('This catalogue ID belongs to a bundled source.');
     if (old && !same(identity(old.catalog),identity(catalog))) throw Error('Publisher or repository changed. Remove the old source before adding this one.');
+    for (const r of catalog.releases) {
+      const known = old?.catalog.releases.find(v => v.manifest.id === r.manifest.id && v.manifest.version === r.manifest.version);
+      if (known && known.sha256 !== r.sha256) throw Error('This version already has another digest. Request a new version.');
+    }
     if (!old && sources().length >= 12) throw Error('Remove a source before adding another (12 maximum).');
     const cancel = () => home('sources');
     reset('review',cancel,null,{catalog});
@@ -384,6 +419,10 @@
       await sdk.verifyPackage(bytes(raw),matched);
       return details({...itemOf(source,matched),raw});
     }
+    if (current?.sourceId && screen === 'details' && current.release.manifest.id === release.manifest.id &&
+        current.release.manifest.version === release.manifest.version) {
+      throw Error('Package digest differs from the selected release. Send the original package file.');
+    }
     const item = {sourceId:null,publisher:null,origin:null,raw,release};
     const m = release.manifest;
     const reason = problems(item);
@@ -414,7 +453,14 @@
         catalog = sdk.parse('catalog',data);
       }
     }
-    if (catalog) return review(catalog,files);
+    if (catalog) {
+      for (const digest of Object.keys(files)) {
+        const release = catalog.releases.find(r => r.sha256 === digest);
+        if (!release) throw Error('A package does not match the SHA-256 digests in this index.');
+        await sdk.verifyPackage(bytes(files[digest]),release);
+      }
+      return review(catalog,files);
+    }
     if (list.length === 1) return incoming(Object.values(files)[0]);
     throw Error('Include a catalogue for multiple packages.');
   });

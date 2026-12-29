@@ -1,7 +1,7 @@
 'use strict';
 // A package selects one built-in view. No package code, paths or URLs run here.
 function openView({manifest,main}, ui) {
-  const {view,box,title,label,el,row,button,text,focusOn,notice,back,request,preview} = ui;
+  const {view,box,title,label,el,row,button,text,focusOn,notice,back,request,preview,gameMode} = ui;
   const stage = box('stage');
   view.append(box('spread',title(manifest.name),label(preview ? 'Private preview' : manifest.author)),stage);
   const exit = () => button('exit','Back',back);
@@ -96,6 +96,44 @@ function openView({manifest,main}, ui) {
     focusOn('scan');
   }
 
+  // Read only simple ID3v2.3/4 frames in a bounded prefix. Unsupported tags
+  // fall back to the local file name and the built-in player illustration.
+  async function tags(file) {
+    const data = new Uint8Array(await file.slice(0,512 * 1024).arrayBuffer());
+    const ascii = array => new TextDecoder('latin1').decode(array);
+    if (ascii(data.slice(0,3)) !== 'ID3' || ![3,4].includes(data[3]) || (data[5] & 0xc0)) return {};
+    const number = (i,base) => data.slice(i,i+4).reduce((n,b) => n*base+b,0);
+    const end = Math.min(data.length,10+number(6,128));
+    const result = {};
+    let offset = 10;
+    for (let n = 0; n < 128 && offset + 10 <= end; n++) {
+      const key = ascii(data.slice(offset,offset+4));
+      const size = number(offset+4,data[3] === 4 ? 128 : 256);
+      const flags = data[offset+9];
+      offset += 10;
+      if (!size || offset+size > end) break;
+      const frame = data.subarray(offset,offset+size);
+      offset += size;
+      if (flags || frame[0] > 3) continue;
+      if (key === 'TIT2' || key === 'TPE1') {
+        const decoder = new TextDecoder(['latin1','utf-16','utf-16be','utf-8'][frame[0]]);
+        const value = decoder.decode(frame.slice(1,513)).split('\0')[0].trim().slice(0,160);
+        if (value) result[key === 'TIT2' ? 'title' : 'artist'] = value;
+      } else if (key === 'APIC' && (frame[0] === 0 || frame[0] === 3)) {
+        const mimeEnd = frame.indexOf(0,1);
+        const descriptionEnd = frame.indexOf(0,mimeEnd+2);
+        if (mimeEnd < 2 || descriptionEnd < 0) continue;
+        const type = ascii(frame.slice(1,mimeEnd));
+        const image = frame.subarray(descriptionEnd+1);
+        if ((type === 'image/png' && image[0] === 137 && ascii(image.slice(1,4)) === 'PNG') ||
+            (type === 'image/jpeg' && image[0] === 255 && image[1] === 216)) {
+          result.image = new Blob([image],{type});
+        }
+      }
+    }
+    return result;
+  }
+
   function player() {
     const audio = new Audio();
     const files = document.getElementById('tracks');
@@ -110,6 +148,13 @@ function openView({manifest,main}, ui) {
     const controls = row(button('prev','Previous',() => change(-1)),button('less','−10 s',() => seek(-10)),
       toggle,button('more','+10 s',() => seek(10)),button('next','Next',() => change(1)));
     const cover = illustration(main,manifest);
+    const original = cover.firstChild;
+    let artUrl;
+    function clearArt() {
+      if (artUrl) URL.revokeObjectURL(artUrl);
+      artUrl = null;
+      cover.replaceChildren(original);
+    }
     stage.append(box('player',cover,box('copy',now,meta,progress,time,controls)),
       row(button('sd','Browse SD', () => {request('player',{command:'list'}); notice('Requested the SD queue from the host.');}),
         button('files','Open local MP3s', () => files.click()),exit()),queue);
@@ -124,6 +169,7 @@ function openView({manifest,main}, ui) {
       toggle.textContent = playing ? 'Pause' : 'Play';
     }
     function stop() {
+      clearArt();
       if (url) {
         audio.pause(); audio.removeAttribute('src'); audio.load();
         URL.revokeObjectURL(url); url = null;
@@ -137,6 +183,20 @@ function openView({manifest,main}, ui) {
       if (t?.file) {
         url = URL.createObjectURL(t.file);
         audio.src = url;
+        const selected = url;
+        tags(t.file).then(({title,artist,image}) => {
+          if (selected !== url) return;
+          if (title) t.title = title;
+          if (artist) t.artist = artist;
+          if (image) {
+            const img = el('img','cover');
+            img.alt = '';
+            img.onerror = () => { if (selected === url) clearArt(); };
+            img.src = artUrl = URL.createObjectURL(image);
+            cover.replaceChildren(img);
+          }
+          update();
+        }).catch(noop);
       }
       duration = t?.duration || 0;
       update();
@@ -235,6 +295,7 @@ function openView({manifest,main}, ui) {
       deadline = 0; pending = null;
     }
     function hub() {
+      if (game) gameMode(false);
       game = null;
       stage.replaceChildren(slotsBox,actions,status,text('TV remote stays separate. Pair Bluetooth pads in TV settings or use a compatible ESP bridge.'));
       actions.replaceChildren();
@@ -269,7 +330,7 @@ function openView({manifest,main}, ui) {
       game = {positions:[18,26],points:[0,0],star:22,field,scores};
       for (let n = 0; n < 45; n++) field.append(box('cell'));
       stage.replaceChildren(scores,field,text('P1 arrows   /   P2 WASD or pad     •     Collect five stars     •     Back exits'));
-      drawGame(); view.focus();
+      drawGame(); gameMode(true);
     }
     function drawGame() {
       const {positions,points,field,scores,star} = game;
@@ -311,6 +372,9 @@ function openView({manifest,main}, ui) {
     viewApi.receive = data => {
       if (data.type === 'status' && typeof data.ble === 'string') {
         ble = data.ble.slice(0,40); lastResponse = '';
+        if (deadline && ['failed','unavailable','connected'].includes(ble)) {
+          deadline = 0; hub();
+        }
         showStatus();
       } else if (data.type === 'pad' && Number.isInteger(data.player) && slots[data.player-1]) {
         if (data.connected === false) sample(data.player-1,'',[0,0,0,0],0);
@@ -335,7 +399,7 @@ function openView({manifest,main}, ui) {
       let pads = [];
       try { pads = Array.from(navigator.getGamepads?.() || []).filter(p => p?.connected && p.mapping === 'standard'); } catch {}
       slots.forEach((s,i) => {
-        const pad = pads[i];
+        const pad = window.LocalTV ? null : pads[i];
         if (pad) {
           const axes = [0,1,2,3].map(n => Math.round((pad.axes[n] || 0)*1000));
           const held = n => !!pad.buttons[n]?.pressed;

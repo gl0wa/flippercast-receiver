@@ -109,3 +109,6 @@ p {color:var(--muted);margin:.55rem 0 1rem;white-space:pre-line;overflow-wrap:an
 .signal .trend:empty {display:none}
 .signal .chart {margin:.8rem 0}
 .signal .label {text-transform:none}
+.cover {display:block;width:100%;height:100%;object-fit:contain;background:#101721;border-radius:inherit}
+.poster button {margin:1rem 0}
+.example {width:100%;height:65vh;object-fit:contain;display:block;margin-top:1.2rem}
