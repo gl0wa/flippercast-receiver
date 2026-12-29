@@ -1,0 +1,41 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {createHash} from 'node:crypto'
+import {Channel,ns,atom} from '../web/channel.mjs'
+function setup() {
+  const events=[], replies=[]
+  let now=0
+  const channel=new Channel(e=>events.push(e),(_n,_i,e)=>replies.push(e),()=>now)
+  return {events,replies,channel,expire:()=>now+=30000,
+    put:(type,data={},id='A')=>channel.receive(ns,id,{v:1,type,...data})}
+}
+test('sender isolation, reconnect and invalid envelopes',async()=>{
+  const {events,put,channel}=setup()
+  await put('input',{key:'bad'})
+  await put('input',{key:'ok',extra:'x'.repeat(4100)})
+  await put('input',{key:'up'})
+  await put('input',{key:'down'},'B')
+  assert.deepEqual(events.map(x=>x.key),['up'])
+  channel.disconnect('A')
+  await put('input',{key:'down'},'B')
+  assert.equal(events.at(-1).key,'down')
+})
+test('AtomCast edges and P2',async()=>{
+  const {events,channel}=setup()
+  const pad=[0,0,0,0,1,0,true]
+  for(let i=0;i<2;i++) await channel.receive(atom,'A',{pad,pad2:pad})
+  assert.equal(events.filter(x=>x.key==='ok').length,1)
+  assert.equal(events.at(-1).player,2)
+})
+for(const fault of ['none','timeout','offset','digest','abort','size','disconnect']) test('bounded transfer '+fault,async()=>{
+  const {events,put,expire,channel}=setup()
+  const bytes=Buffer.from('{"name":"café"}')
+  const sha256=createHash('sha256').update(bytes).digest('hex')
+  await put('begin',{kind:'package',size:fault==='size'?16385:bytes.length,sha256:fault==='digest'?'0'.repeat(64):sha256})
+  if(fault==='timeout') expire()
+  if(fault==='abort') await put('abort')
+  if(fault==='disconnect') channel.disconnect('A')
+  await put('chunk',{offset:fault==='offset'?1:0,data:bytes.toString('base64')})
+  await put('end')
+  assert.equal(events.find(x=>x.type==='package')?.package.name,fault==='none'?'café':undefined)
+})
