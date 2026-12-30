@@ -2,7 +2,7 @@
 
 [Core](https://github.com/gl0wa/flippercast) · [SDK](https://github.com/gl0wa/flippercast-sdk) · [Apps](https://github.com/gl0wa/flippercast-apps) · [Catalogue](https://github.com/gl0wa/flippercast-catalog) · [Independent Dice](https://github.com/gl0wa/flippercast-dice)
 
-**Development preview.** The same declarative renderer runs in a local Android TV application and an experimental registered Cast frame. No operator service, tracking code or remote package execution. Use only a trusted LAN. [Test evidence and limitations](https://github.com/gl0wa/flippercast/blob/integration/docs/results.md).
+**Development preview.** The same declarative renderer runs in a local Android TV application and an experimental registered Cast frame. No operator service, tracking code or remote package execution. Use only a trusted LAN. [Test evidence and limitations](https://github.com/gl0wa/flippercast/blob/main/docs/results.md).
 
 ## Local TV and phone
 
@@ -14,7 +14,7 @@ The TV library, launcher SD and phone library have separate lifetimes. Keep expo
 
 1. Open the [Google Cast SDK Developer Console](https://cast.google.com/publish/). Add a **Custom Web Receiver** named FlipperCast Dev. Use **https://gl0wa.github.io/flippercast-receiver/** including the trailing slash. Leave audio-only support off. Disable guest mode if offered. Save as unpublished. Use a separate registration for a fork, with its own HTTPS Pages origin.
 2. In Devices add each test device privately. Android TV uses the Cast software serial, which can differ from the hardware label. Follow [Google's instructions](https://developers.google.com/cast/docs/registration) to find it. Wait at least 15 minutes until Ready for Testing, then disconnect and reconnect power. A successful Pages request only verifies hosting.
-3. Provision the [ESP bridge](https://github.com/gl0wa/flippercast/tree/integration/esp) with the development ID locally. No App ID is embedded in the frame. Use a distinct ID for an approved public receiver. Keep credentials, serials and test configuration out of Git.
+3. Provision the [ESP bridge](https://github.com/gl0wa/flippercast/tree/main/esp) with the development ID locally. No App ID is embedded in the frame. Use a distinct ID for an approved public receiver. Keep credentials, serials and test configuration out of Git.
 4. On an idle test TV select the display explicitly. Check launch, custom ready reply, focus feedback, Select, Back, media controls, disconnect and resume. Record D-pad and media events separately. Try interrupting a transfer and then restarting. Decline any unexpected replacement. For NOT_FOUND check registration, device identity, propagation and restart before retrying.
 5. The Cast session is ephemeral. Use Flipper input when D-pad events do not arrive. The 4 KiB per-message bound is an application limit. Packages arrive in 300-byte chunks. Verify actual delivery on each device. LAN MP3 is experimental and may be rejected by mixed-content or local-network policy. No relay is available.
 
@@ -36,3 +36,9 @@ node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
 ```
 
 See the TV and phone guides to regenerate checked-in bundles from pinned sibling sources. Enable GitHub Pages with GitHub Actions as the source on the fork. The [Pages workflow](.github/workflows/pages.yml) publishes only the hybrid entry point and TV assets. [Android builds](.github/workflows/android.yml) have their own APK asset checks. Code is MIT unless noted. Third-party notices ship with each build. Google CAF, Android System WebView and TV firmware are vendor components.
+
+## Inspect what runs
+
+[frame.mjs](https://gl0wa.github.io/flippercast-receiver/frame.mjs) loads Google CAF and routes playback. [channel.mjs](https://gl0wa.github.io/flippercast-receiver/channel.mjs) checks sender ownership and message boundaries. [tv.js](web/tv/tv.js) handles consent and catalogue state. The offline app serves [phone.js](web/phone/phone.js) locally.
+
+Ship project JavaScript without obfuscation, identifier mangling or minification. Pages copies the checked-in files directly. HTTP compression is fine because decoding restores the original text. The generated SDK contains verbose schema checks. Start with [the SDK source](https://github.com/gl0wa/flippercast-sdk/blob/main/src/sdk.js) and see the exact inputs in [TV notices](web/tv/THIRD_PARTY.txt) and [phone notices](web/phone/THIRD_PARTY.txt). Google's hosted CAF is outside this build. Readability alone does not guarantee integrity. For a particular deployment compare the decoded bytes with the commit shown in the successful Pages run.

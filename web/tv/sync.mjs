@@ -10,7 +10,7 @@ const out = (name, data) => writeFileSync(new URL(name, here), data);
 const sdk = await import(new URL('dist/sdk.js', repo('sdk')));
 const { transformSync } = createRequire(new URL('package.json', repo('sdk')))('esbuild');
 const result = transformSync(read('sdk', 'dist/sdk.js'), {
-  format: 'iife', globalName: 'FlipperSDK', target: 'es2020', minify: true,
+  format: 'iife', globalName: 'FlipperSDK', target: 'es2020', minify: false,
 });
 const snapshot = [];
 for (const [project, prefix] of [['catalog', 'public/'], ['dice', '']]) {

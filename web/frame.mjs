@@ -1,26 +1,31 @@
-import {Channel,ns,atom,mediaURL} from './channel.mjs'
+import { Channel, ns, atom, mediaURL } from './channel.mjs'
+// Hybrid entry point. The offline Android app opens the renderer directly.
 const tv = document.querySelector('iframe')
 const status = document.querySelector('#status')
 const eventLine = document.querySelector('#event')
-let receiver, ready = false
-function send(namespace,id,data) {
-  if (receiver && id) receiver.sendCustomMessage(namespace,id,data)
+let receiver,
+  ready = false
+function send(namespace, id, data) {
+  if (receiver && id) receiver.sendCustomMessage(namespace, id, data)
 }
-let media, player, active = false
+let media,
+  player,
+  active = false
 function stopAudio() {
   if (active) {
     active = false
     player.stop()
   }
 }
-function playback(command,position) {
+function playback(command, position) {
   if (!player) return
   if (command === 'stop') return stopAudio()
   if (command === 'pause' && active) return player.pause()
-  if (command === 'seek' && active && Number.isFinite(position) && position >= 0) return player.seek(position)
+  if (command === 'seek' && active && Number.isFinite(position) && position >= 0)
+    return player.seek(position)
   if (command !== 'play' || !media) return
   if (active) return player.play()
-  const failed = () => deliver({v:1,type:'player',id:'sd',error:'LAN stream unavailable'})
+  const failed = () => deliver({ v: 1, type: 'player', id: 'sd', error: 'LAN stream unavailable' })
   if (Date.now() >= media.expires) return failed()
   const messages = cast.framework.messages
   const request = new messages.LoadRequestData()
@@ -31,22 +36,29 @@ function playback(command,position) {
   request.autoplay = true
   const selected = media
   active = true
-  player.load(request).catch(()=>{
-    if (media === selected && active) { active = false; failed() }
+  player.load(request).catch(() => {
+    if (media === selected && active) {
+      active = false
+      failed()
+    }
   })
 }
 function deliver(data) {
   if (data.type === 'media') {
+    // Keep the short-lived LAN URL here. The renderer only sees an opaque track ID.
     if (!mediaURL(data.url)) return
     stopAudio()
-    media = {url:data.url,expires:Date.now()+120000}
-    data = {v:1,type:'tracks',tracks:[{id:'sd',title:'Selected SD track'}]}
+    media = { url: data.url, expires: Date.now() + 120000 }
+    data = { v: 1, type: 'tracks', tracks: [{ id: 'sd', title: 'Selected SD track' }] }
   }
-  if (ready) tv.contentWindow.postMessage(data,location.origin)
-  else eventLine.textContent = 'Received ' + data.type + (data.type === 'input' ? ' · '+data.key : '')
+  if (ready) tv.contentWindow.postMessage(data, location.origin)
+  else
+    eventLine.textContent =
+      'Received ' + data.type + (data.type === 'input' ? ' · ' + data.key : '')
 }
-const channel = new Channel(deliver,send)
-addEventListener('message', e => {
+const channel = new Channel(deliver, send)
+addEventListener('message', (e) => {
+  // Only the embedded renderer may request playback or reply to a Cast sender.
   if (e.source !== tv.contentWindow || e.origin !== location.origin || e.data?.v !== 1) return
   if (e.data.type === 'ready') {
     ready = true
@@ -54,47 +66,72 @@ addEventListener('message', e => {
     tv.focus()
   }
   if (e.data.type === 'request' && e.data.action === 'player' && e.data.id === 'sd' && media) {
-    playback(e.data.command,e.data.position)
+    playback(e.data.command, e.data.position)
     return
   }
-  if (channel.namespace === ns && ['request','ready','state'].includes(e.data.type) &&
-      JSON.stringify(e.data).length < 2048) send(ns,channel.owner,e.data)
+  if (
+    channel.namespace === ns &&
+    ['request', 'ready', 'state'].includes(e.data.type) &&
+    JSON.stringify(e.data).length < 2048
+  )
+    send(ns, channel.owner, e.data)
 })
 tv.src = 'tv/index.html?mode=hybrid'
 const script = document.createElement('script')
+// Google supplies CAF at runtime. Never pass a package URL to the script loader.
 script.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js'
-script.onerror = () => { status.textContent = 'Cast framework unavailable. Hybrid requires network access.' }
+script.onerror = () => {
+  status.textContent = 'Cast framework unavailable. Hybrid requires network access.'
+}
 script.onload = () => {
   const caf = cast.framework
   receiver = caf.CastReceiverContext.getInstance()
-  for (const name of [ns,atom]) receiver.addCustomMessageListener(name,e=>channel.receive(name,e.senderId,e.data))
-  receiver.addEventListener(caf.system.EventType.SENDER_DISCONNECTED,e=>{
-    if (channel.owner === e.senderId) { stopAudio(); media = null }
+  for (const name of [ns, atom])
+    receiver.addCustomMessageListener(name, (e) => channel.receive(name, e.senderId, e.data))
+  receiver.addEventListener(caf.system.EventType.SENDER_DISCONNECTED, (e) => {
+    if (channel.owner === e.senderId) {
+      stopAudio()
+      media = null
+    }
     channel.disconnect(e.senderId)
   })
   player = receiver.getPlayerManager()
   // Do not admit unrelated media LOADs to the registered receiver.
-  player.setMessageInterceptor(caf.messages.MessageType.LOAD, request =>
-    active && media && request.media?.contentId === media.url ? request : null)
-  player.addEventListener(caf.events.EventType.MEDIA_FINISHED,()=>{
+  player.setMessageInterceptor(caf.messages.MessageType.LOAD, (request) =>
+    active && media && request.media?.contentId === media.url ? request : null,
+  )
+  player.addEventListener(caf.events.EventType.MEDIA_FINISHED, () => {
     if (!active) return
     active = false
-    deliver({v:1,type:'player',id:'sd',ended:true})
+    deliver({ v: 1, type: 'player', id: 'sd', ended: true })
   })
-  setInterval(()=>{
-    if (active) deliver({v:1,type:'player',id:'sd',position:player.getCurrentTimeSec(),
-      duration:player.getDurationSec(),playing:player.getPlayerState()==='PLAYING'})
-  },1000)
-  for (const key of ['PLAY','PAUSE','QUEUE_NEXT','QUEUE_PREV']) {
+  setInterval(() => {
+    if (active)
+      deliver({
+        v: 1,
+        type: 'player',
+        id: 'sd',
+        position: player.getCurrentTimeSec(),
+        duration: player.getDurationSec(),
+        playing: player.getPlayerState() === 'PLAYING',
+      })
+  }, 1000)
+  for (const key of ['PLAY', 'PAUSE', 'QUEUE_NEXT', 'QUEUE_PREV']) {
     const type = caf.messages.MessageType[key]
-    if (type) player.setMessageInterceptor(type,()=>{
-      deliver({v:1,type:'input',key:({QUEUE_NEXT:'next',QUEUE_PREV:'previous'})[key] || key.toLowerCase()})
-      return null
-    })
+    if (type)
+      player.setMessageInterceptor(type, () => {
+        deliver({
+          v: 1,
+          type: 'input',
+          key: { QUEUE_NEXT: 'next', QUEUE_PREV: 'previous' }[key] || key.toLowerCase(),
+        })
+        return null
+      })
   }
   const options = new caf.CastReceiverOptions()
   options.disableIdleTimeout = false
   receiver.start(options)
-  status.textContent = 'Waiting for input. Use Flipper controls if the TV does not forward directional keys.'
+  status.textContent =
+    'Waiting for input. Use Flipper controls if the TV does not forward directional keys.'
 }
 document.head.append(script)

@@ -29,9 +29,9 @@ output('snapshots.js', 'export const snapshots = ' + JSON.stringify(sources, nul
 output('sdk.js', read('sdk', 'dist/sdk.js'));
 await build({
   entryPoints: [fileURLToPath(new URL('node_modules/jsqr/dist/jsQR.js', root))],
-  outfile: fileURLToPath(new URL('qr.js', root)), bundle: true, minify: true,
+  outfile: fileURLToPath(new URL('qr.js', root)), bundle: true, minify: false,
   format: 'esm', target: 'es2020', platform: 'browser',
 });
 output('THIRD_PARTY.txt', [...notices, read('sdk', 'dist/THIRD_PARTY.txt'),
-  'jsQR 1.4.0 bundled and minified from https://github.com/cozmo/jsQR\n' +
+  'jsQR 1.4.0 bundled without minification from https://github.com/cozmo/jsQR\n' +
   readFileSync(new URL('node_modules/jsqr/LICENSE', root), 'utf8')].join('\n\n').trimEnd() + '\n');

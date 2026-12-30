@@ -1,4 +1,4 @@
-https://github.com/gl0wa/flippercast-sdk/tree/24af1975e85a58560902ac5b8023e21f40caff58
+https://github.com/gl0wa/flippercast-sdk/tree/7bd19e227ad5168acd03ce903d55658f654b4088
 MIT License
 
 Copyright (c) 2026 gl0wa
@@ -166,7 +166,7 @@ OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 
 
-jsQR 1.4.0 bundled and minified from https://github.com/cozmo/jsQR
+jsQR 1.4.0 bundled without minification from https://github.com/cozmo/jsQR
                                  Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
