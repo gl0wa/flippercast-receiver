@@ -49,6 +49,8 @@ function checkPublisher(catalog) {
   const pinned = snapshots.find(item => item.catalog.id === catalog.id);
   if (pinned && (catalog.publisher !== pinned.catalog.publisher || catalog.source !== pinned.catalog.source))
     throw Error('Publisher or repository conflicts with a bundled catalogue.');
+  // A later saved version must never hide a changed release in the bundled snapshot.
+  if (pinned) changes(pinned, { catalog });
   return pinned;
 }
 
@@ -70,9 +72,15 @@ export function library(root, send, paired, reviewSD, editor) {
     savedText = text;
   } catch { tell('Saved catalogues unavailable. Import them again.'); }
 
+  function checkFresh() {
+    if (savedText === undefined || localStorage.getItem(storage) !== savedText)
+      throw Error('Saved catalogues unavailable or changed. Reload and review again.');
+  }
+
   function store(items) {
     const nodes = libraryCards(items);
     const text = JSON.stringify(items);
+    checkFresh();
     try { localStorage.setItem(storage, text); }
     catch { throw Error('Cannot save. Allow site storage or free space and retry.'); }
     savedText = text;
@@ -104,7 +112,10 @@ export function library(root, send, paired, reviewSD, editor) {
       checked('Current Studio draft · ' + editor.current().manifest.name, includeDraft),
       task('Save backup', async () => {
         const selected = sources.filter((_, i) => choices[i].checked);
+        if (selected.length) checkFresh();
+        for (const source of selected) checkPublisher(source.catalog);
         const data = await exportBackup(selected, includeDraft.checked ? editor.current() : null);
+        if (selected.length) checkFresh();
         if (file.isConnected && $('dialog').open) save('flippercast-phone.json', data);
       }),
       el('hr'), title('Restore from file'),
@@ -157,11 +168,7 @@ export function library(root, send, paired, reviewSD, editor) {
       ...cards, task('Apply restore', () => {
         if (checks.some(control => !control.checked)) throw Error('Confirm each item before restoring.');
         const openDraft = draft && editor.prepare(draft);
-        if (incoming.length) {
-          if (savedText === undefined || localStorage.getItem(storage) !== savedText)
-            throw Error('Saved catalogues unavailable or changed. Reload and review again.');
-          store(next);
-        }
+        if (incoming.length) store(next);
         if (openDraft) openDraft();
         $('dialog').close();
         tell(draft ? 'Restored. Open Studio to edit your draft.' : 'Restored on this phone.');

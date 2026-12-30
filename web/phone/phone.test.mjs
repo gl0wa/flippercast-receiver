@@ -437,3 +437,66 @@ test('offline backup validates before consent and restores atomically without co
   assert.equal(await name.inputValue(), 'Editable');
   assert.deepEqual(unexpected, []);
 });
+
+test('older tabs cannot overwrite or back up a newer library and bundled releases stay immutable', async t => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const context = await browser.newContext();
+  const key = 'flippercast.sources.1';
+  const unexpected = [];
+  await context.route('**/*', route => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (origin === host && /^\/(?:[\w-]+\.(?:js|css|svg))?$/.test(pathname)) {
+      return route.fulfill({ path: fileURLToPath(new URL(pathname.slice(1) || 'index.html', import.meta.url)) });
+    }
+    unexpected.push(route.request().url());
+    return route.abort();
+  });
+  const a = await context.newPage(), b = await context.newPage();
+  const seed = async items => a.evaluate(({ key, items }) => {
+    localStorage.setItem(key, JSON.stringify(items));
+  }, {key, items});
+  const open = async () => {
+    await b.goto(host);
+    await select(b, 'Catalogues');
+  };
+  b.setDefaultTimeout(4000);
+  let downloads = 0;
+  b.on('download', () => downloads++);
+  await a.goto(host);
+  const official = { ...snapshots[0], enabled: true };
+  const dice = { ...snapshots[1], enabled: true };
+  await seed([official]);
+  await open();
+  await seed([official, dice]);
+  await b.locator('.card.source').click();
+  await select(b, 'Disable');
+  await b.getByText(/unavailable or changed/).waitFor();
+  assert.deepEqual(await a.evaluate(k => JSON.parse(localStorage.getItem(k)), key), [official, dice]);
+  await select(b, 'Close');
+  await select(b, 'Backup & restore');
+  await seed([dice]);
+  await select(b, 'Save backup');
+  await b.getByText(/unavailable or changed/).waitFor();
+
+  // A different saved version must not mask a replacement of a pinned v1 digest.
+  const newer = structuredClone(dice);
+  newer.catalog.releases[0].manifest.version = '2.0.0';
+  newer.files = {};
+  await seed([newer]);
+  await open();
+  const changed = structuredClone(dice);
+  changed.catalog.releases[0].sha256 = 'f'.repeat(64);
+  changed.files = {};
+  await select(b, '+ Add');
+  await b.getByLabel('Address or pasted JSON').fill(JSON.stringify(changed.catalog));
+  await select(b, 'Preview catalogue');
+  await b.getByText(/Changed release at the same version/).waitFor();
+  await seed([changed]);
+  await open();
+  await select(b, 'Backup & restore');
+  await select(b, 'Save backup');
+  await b.getByText(/Changed release at the same version/).waitFor();
+  assert.equal(downloads, 0);
+  assert.deepEqual(unexpected, []);
+});
