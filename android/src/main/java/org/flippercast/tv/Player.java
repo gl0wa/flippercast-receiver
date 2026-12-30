@@ -1,24 +1,39 @@
 package org.flippercast.tv;
 
-import android.media.MediaPlayer;
 import android.net.Network;
 import android.os.Handler;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import java.io.IOException;
+import com.google.gson.JsonPrimitive;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 
 final class Player {
-    private final Handler main;
+    interface Playback {
+        void prepare(Runnable prepared, Runnable ended, Runnable failed);
+        void start();
+        void pause();
+        void seekTo(int millis);
+        boolean isPlaying();
+        int position();
+        int duration();
+        void release();
+    }
+
+    private final BiFunction<Network, Bridge.Stream, Playback> factory;
     private final Consumer<String> send;
     private final Runnable error;
-    private MediaPlayer player;
-    private EspSource source;
+    private Playback player;
     private Bridge.Stream track;
     private Network network;
-    private boolean ready;
+    private boolean ready, playWhenReady;
 
     Player(Handler main, Consumer<String> send, Runnable error) {
-        this.main = main;
+        this((network, stream) -> new AndroidPlayback(main, network, stream), send, error);
+    }
+
+    Player(BiFunction<Network, Bridge.Stream, Playback> factory, Consumer<String> send, Runnable error) {
+        this.factory = factory;
         this.send = send;
         this.error = error;
     }
@@ -36,34 +51,40 @@ final class Player {
     }
 
     void command(JsonObject event) {
-        if (track == null) return;
-        String action = Wire.string(event, "command");
+        if (track == null || event == null || !(event.get("command") instanceof JsonPrimitive command)
+                || !command.isString()) return;
+        String action = command.getAsString();
         if (action.equals("list")) {
             list();
             return;
         }
-        if (!"selected".equals(Wire.string(event, "id"))) return;
+        if (!new JsonPrimitive("selected").equals(event.get("id"))) return;
         switch (action) {
             case "play": play(); break;
-            case "pause": if (ready && player.isPlaying()) player.pause(); break;
+            case "pause": pause(); break;
             case "stop": stop(); break;
-            case "seek":
-                if (ready && event.has("position")) {
-                    int target = (int) (event.get("position").getAsDouble() * 1000);
-                    if (target >= 0 && target <= player.getDuration()) player.seekTo(target);
-                }
-                break;
+            case "seek": seek(event.get("position")); break;
         }
     }
 
+    private void seek(JsonElement position) {
+        if (!ready || !(position instanceof JsonPrimitive number) || !number.isNumber()) return;
+        double seconds = number.getAsDouble();
+        if (!Double.isFinite(seconds) || seconds < 0 || seconds > Integer.MAX_VALUE / 1000.0) return;
+        try {
+            int duration = player.duration();
+            if (duration > 0 && seconds <= duration / 1000.0) player.seekTo((int) Math.round(seconds * 1000));
+        } catch (IllegalStateException e) { failed(player); }
+    }
+
     boolean control(String key) {
-        if (track == null) return false;
+        if (track == null || key == null) return false;
         switch (key) {
             case "play": play(); return true;
             case "playpause":
-                if (!ready || !player.isPlaying()) { play(); return true; }
-                // fall through
-            case "pause": if (ready && player.isPlaying()) player.pause(); return true;
+                if (playWhenReady) pause(); else play();
+                return true;
+            case "pause": pause(); return true;
             default: return false;
         }
     }
@@ -71,60 +92,61 @@ final class Player {
     void tick(Bridge bridge) {
         if (track == null) return;
         if (!bridge.active(track)) { clear(); return; }
-        if (ready) send.accept("{\"v\":1,\"type\":\"player\",\"id\":\"selected\",\"position\":" +
-                player.getCurrentPosition() / 1000.0 + ",\"duration\":" +
-                Math.max(0, player.getDuration()) / 1000.0 + ",\"playing\":" + player.isPlaying() + "}");
+        if (!ready) return;
+        try {
+            send.accept("{\"v\":1,\"type\":\"player\",\"id\":\"selected\",\"position\":" +
+                    Math.max(0, player.position()) / 1000.0 + ",\"duration\":" +
+                    Math.max(0, player.duration()) / 1000.0 + ",\"playing\":" + player.isPlaying() + "}");
+        } catch (IllegalStateException e) { failed(player); }
+    }
+
+    // isPlaying() can lag start/pause while buffering. Toggle the requested state.
+    private void pause() {
+        if (!playWhenReady) return;
+        playWhenReady = false;
+        if (ready) {
+            try { player.pause(); }
+            catch (IllegalStateException e) { failed(player); }
+        }
     }
 
     private void play() {
-        if (ready) { player.start(); return; }
-        if (source != null) return;
-        EspSource next = new EspSource(network, track);
-        source = next;
-        new Thread(() -> {
-            try {
-                next.open(0);
-                main.post(() -> prepare(next));
-            } catch (IOException | RuntimeException e) {
-                main.post(() -> failed(next));
-            }
-        }, "esp-stream").start();
-    }
-
-    private void prepare(EspSource next) {
-        if (source != next) return;
-        player = new MediaPlayer();
-        player.setOnErrorListener((p, what, extra) -> { failed(next); return true; });
-        player.setOnCompletionListener(p -> {
-            if (source != next) return;
+        if (playWhenReady) return;
+        playWhenReady = true;
+        if (player != null) {
+            if (ready) start();
+            return;
+        }
+        Playback next = factory.apply(network, track);
+        player = next;
+        next.prepare(() -> {
+            if (player != next || ready) return;
+            ready = true;
+            if (playWhenReady) start();
+        }, () -> {
+            if (player != next) return;
             stop();
             send.accept("{\"v\":1,\"type\":\"player\",\"id\":\"selected\",\"playing\":false,\"ended\":true}");
-        });
-        player.setOnPreparedListener(p -> {
-            if (source != next) return;
-            ready = true;
-            p.start();
-        });
-        try {
-            player.setDataSource(next);
-            player.prepareAsync();
-        } catch (RuntimeException e) { failed(next); }
+        }, () -> failed(next));
     }
 
-    private void failed(EspSource next) {
-        if (source != next) return;
+    private void start() {
+        try { player.start(); }
+        catch (IllegalStateException e) { failed(player); }
+    }
+
+    private void failed(Playback next) {
+        if (player != next) return;
         clear();
         send.accept("{\"v\":1,\"type\":\"player\",\"id\":\"selected\",\"error\":\"stream\"}");
         error.run();
     }
 
     private void stop() {
-        ready = false;
-        if (source != null) {
-            try { source.close(); } catch (IOException ignored) {}
-            source = null;
-        }
-        if (player != null) { player.release(); player = null; }
+        ready = playWhenReady = false;
+        Playback old = player;
+        player = null;
+        if (old != null) old.release();
     }
 
     void clear() {
