@@ -94,7 +94,9 @@ export function studio(root, send, reviewSD) {
     const hero = box('screen');
     const status = el('p', { role: 'status', className: 'validation' });
     const output = box('stack');
+    let revision = 0;
     function preview() {
+      revision++;
       hero.replaceChildren(artwork(m.artwork), title(m.name), note(m.description),
         box('tag', m.permissions.join(', ') || 'No permissions'));
       status.textContent = '';
@@ -153,6 +155,7 @@ export function studio(root, send, reviewSD) {
         }));
     }
     async function validate() {
+      const validating = revision;
       status.textContent = '';
       output.replaceChildren();
       try {
@@ -160,20 +163,23 @@ export function studio(root, send, reviewSD) {
         const checked = parse('package', bytes);
         const release = await makeRelease(bytes, m.id + '.fcp.json');
         await verifyPackage(bytes, release);
+        // A digest may complete after an edit. Never offer stale bytes for export.
+        if (revision !== validating) return;
         const catalog = {
           schemaVersion: '1.0.0', id: m.id, name: m.name, publisher: m.author, source: m.source, releases: [release],
         };
         parse('catalog', encode(serialize(catalog)));
         status.textContent = 'Valid package · ' + bytes.length + ' bytes · v' + m.version;
-        output.append(box('actions', button('Simulate', () => simulator(checked)), task('Preview on TV', async () => {
+        output.append(box('actions', button('Simulate', () => simulator(checked)), send && task('Preview on TV', async () => {
           await send('package', checked);
           sheet('Private preview queued', note('Only the paired TV receives the draft. Choose Allow preview on TV, or open Details to install on TV. Confirm the publisher and permissions first.'));
-        })), button('Send to Flipper SD', () => reviewSD(bytes, release, 'Studio draft')),
+        })), reviewSD && button('Send to Flipper SD', () => reviewSD(bytes, release, 'Studio draft')),
         title('Export files'), note('Keep the catalogue beside its package. Editing either file can break verification.'),
         ...[[release.path, bytes], ['catalog.json', serialize(catalog)], ['manifest.json', serialize(checked.manifest)],
           ['release.json', serialize(release)]].map(([name, value]) => button('Save ' + name, () => save(name, value))),
         button('Submission guide', () => publish(checked, release), 'primary'));
       } catch (error) {
+        if (revision !== validating) return;
         // The other oneOf branches describe unrelated views, e.g. bands on a dice action.
         const messages = error.message.split('\n');
         const specific = messages.filter(message => !message.startsWith('/main '));

@@ -8,7 +8,7 @@ with ZipFile('build/outputs/apk/debug/flippercast-tv-debug.apk') as apk:
         assert name.startswith(('phone/', 'tv/', 'shared/')) or name in {
             'NOTICE.txt', 'LICENSE.txt', 'Apache-2.0.txt'
         }, name
-        assert 'node_modules' not in name and not name.endswith('.test.mjs'), name
+        assert 'node_modules' not in name and not name.endswith('.mjs'), name
     for target, required in (
         ('tv', 'index.html sdk.js snapshot.js tv.css tv.js art.js views.js THIRD_PARTY.txt'),
         ('phone', 'index.html phone.js phone.css studio.js library.js imports.js ui.js '
