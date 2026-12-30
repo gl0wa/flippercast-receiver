@@ -7,6 +7,16 @@ Read the six digits as a string, clear the fragment with history.replaceState,
 or let the user type them. Codes last 120 seconds. Use a trusted isolated
 LAN only. HTTP does not protect against local sniffing or an active attacker.
 
+While the TV shows a live pairing code, clients can browse DNS-SD for
+`_flippercast._tcp.local.` on TCP port 8787. The requested instance name is
+`FlipperCast TV`. Android may rename it to resolve collisions. The app adds
+no TXT attributes or device identifiers. Android supplies the host records
+and may return several addresses, including IPv6. Use the private IPv4
+shown on the TV, with port 8787, for the URL and Host header. A service
+name or hostname is not an accepted Host value. Discovery is unauthenticated
+and can be spoofed or stale. Always compare the ticket on the TV. If no
+matching address appears, use the numeric URL or QR directly.
+
 All calls are same-origin POST, Content-Type application/json, UTF-8. Send
 Content-Length, no chunked encoding. Responses are JSON with no-store.
 ESP clients use the same flow and numeric Host including port, omit Origin.

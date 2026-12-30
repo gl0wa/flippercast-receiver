@@ -48,6 +48,29 @@ library. Export original files first. No release signing key is stored here.
    camera access may be unavailable on HTTP. Use the system QR scanner
    or type a code. Do not expose port 8787 outside the trusted LAN.
 
+## Local discovery during pairing
+
+After the private IPv4 listener binds, the resumed activity asks Android
+NsdManager to advertise [the pairing endpoint](API.md) over local mDNS
+only while the code is displayed. The app requests withdrawal on hide,
+pause, expiry, ticket comparison, listener loss or LAN change. Audio
+prompts never advertise. The existing one-second refresh checks the LAN,
+listener and code. Android callbacks and peer caches can lag behind.
+Paired clients can keep using HTTP after discovery stops.
+
+On API 33+ the request targets the selected Wi-Fi or Ethernet network.
+Earlier versions lack network selection, so the app skips discovery if
+Android reports multiple networks. If registration fails or multicast is
+blocked, scan the QR or enter the displayed address and code. Reopening
+the panel makes a fresh registration attempt.
+
+For a future isolated LAN check, browse `_flippercast._tcp` before, during
+and after pairing. Check port 8787, the generic name and absence of app
+TXT data. Try closing and reopening quickly, switching networks and
+backgrounding the app. Check the numeric fallback with multicast blocked.
+The JVM tests simulate registration callbacks. Actual mDNS behavior on
+Android TV remains unverified.
+
 ## Transfer a package to Flipper microSD
 
 Pair the phone and the FlipperCast ESP bridge separately. Compare the
@@ -74,8 +97,9 @@ network primitive is exposed through JavaScript. Android supplies the OS,
 WebView, system picker and media codecs. Their platform traffic must be
 measured separately from app traffic. Local HTTP is plaintext.
 
-The native listener binds only a private IPv4 on Wi-Fi or Ethernet. The
-only outbound app connection is an explicitly approved ESP audio stream
-on that same LAN. Android MediaPlayer reads a bounded HTTP range source.
+The native listener binds only a private IPv4 on Wi-Fi or Ethernet. Android
+handles local DNS-SD traffic during pairing. The only outbound app
+connection is an explicitly approved ESP audio stream on that same LAN.
+Android MediaPlayer reads a bounded HTTP range source.
 One selected track is supported. Long playback, buffering, seek reliability,
 physical controller mappings and OS-level egress remain unverified.
