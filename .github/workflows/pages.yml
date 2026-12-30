@@ -17,7 +17,8 @@ jobs:
         working-directory: web/phone
       - run: node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
       - run: |
-          mkdir public
+          mkdir -p public/studio
+          node web/phone/standalone.mjs public/studio/index.html
           cp web/index.html web/frame.mjs web/channel.mjs public/
           mkdir public/tv
           cp web/tv/*.js web/tv/*.css web/tv/*.png web/tv/index.html web/tv/THIRD_PARTY.txt public/tv/

@@ -4,6 +4,13 @@
 
 **Development preview.** The same declarative renderer runs in a local Android TV application and an experimental registered Cast frame. No operator service, tracking code or remote package execution. Use only a trusted LAN. [Test evidence and limitations](https://github.com/gl0wa/flippercast/blob/main/docs/results.md).
 
+## Try it in a browser
+
+* [TV demo](https://gl0wa.github.io/flippercast-receiver/tv/) opens the catalogue. Choose Controller Hub, install in this browser, confirm, open and select Play Star Chase. Use arrows for P1 and WASD for P2. Try Dice Roller for a one-button app.
+* [Standalone Studio](https://gl0wa.github.io/flippercast-receiver/studio/) starts with Pocket Dice. Change Sides to 12, choose Validate package, then Simulate and OK. Save your package and catalogue before closing. The standalone page omits pairing and device actions.
+
+These demos load from GitHub Pages. The standalone editor includes the SDK and styles in one document and blocks network connections. The submission guide opens GitHub only on request. To create your own offline copy from this checkout, run `npm ci --ignore-scripts --prefix web/phone` and `node web/phone/standalone.mjs Studio.html`. Open the resulting file directly in Chrome. For LAN pairing use the app below.
+
 ## Local TV and phone
 
 Build or sideload the [Android TV APK](android/README.md) from [public CI](https://github.com/gl0wa/flippercast-receiver/actions/workflows/android.yml). Start FlipperCast and open the [TV catalogue](web/tv/README.md). Long-press Select or press Menu to pair a [phone](web/phone/README.md). Compare the ticket prefix and confirm on TV. The local HTTP server is unencrypted. Pair only on a trusted isolated network. No Google account, CAF or vendor server is part of the local protocol. The TV OS and WebView are separate vendor dependencies. No silent fallback.

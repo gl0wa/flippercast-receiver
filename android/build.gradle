@@ -32,7 +32,7 @@ def bundleWeb = tasks.register('bundleWeb', Sync) {
     from('../web') {
         include 'tv/**', 'phone/**', 'shared/**'
         exclude '**/node_modules/**', '**/.*', '**/*.map', '**/package*.json',
-                '**/bundle.mjs', '**/sync.mjs', '**/test/**', '**/tests/**', '**/*.md', '**/*.test.mjs'
+                '**/*.mjs', '**/test/**', '**/tests/**', '**/*.md'
     }
     into layout.buildDirectory.dir('receiver-assets')
 }
