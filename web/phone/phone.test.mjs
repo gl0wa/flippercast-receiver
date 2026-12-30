@@ -286,7 +286,11 @@ test('offline backup validates before consent and restores atomically without co
   let loading = true;
   await page.route('**/*', route => {
     const { origin, pathname } = new URL(route.request().url());
-    if (loading && origin === host && /^\/(?:[\w-]+\.(?:js|css|svg))?$/.test(pathname)) {
+    // Chrome can fetch the bundled tab icon after the page load event.
+    // Keep API calls, query strings and every other post-load request blocked.
+    const icon = route.request().url() === host + '/mark.svg' &&
+      route.request().method() === 'GET' && ['image','other'].includes(route.request().resourceType());
+    if (icon || (loading && origin === host && /^\/(?:[\w-]+\.(?:js|css|svg))?$/.test(pathname))) {
       const name = pathname.slice(1) || 'index.html';
       return route.fulfill({ path: fileURLToPath(new URL(name, import.meta.url)) });
     }
