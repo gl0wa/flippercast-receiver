@@ -26,7 +26,8 @@ public final class TvActivity extends Activity {
     private Bridge bridge;
     private Lan lan;
     private LanServer server;
-    private boolean running;
+    private PairingDiscovery discovery;
+    private boolean running, resumed, singleNetwork;
     private String state;
     private LinearLayout overlay;
     private ImageView image;
@@ -79,7 +80,9 @@ public final class TvActivity extends Activity {
     private Lan findLan() {
         ConnectivityManager manager = getSystemService(ConnectivityManager.class);
         // Include offline networks that Android does not select as the default internet route.
-        for (Network network : manager.getAllNetworks()) {
+        Network[] networks = manager.getAllNetworks();
+        singleNetwork = networks.length == 1;
+        for (Network network : networks) {
             NetworkCapabilities caps = manager.getNetworkCapabilities(network);
             LinkProperties props = manager.getLinkProperties(network);
             if (caps == null || props == null || caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN)
@@ -110,13 +113,18 @@ public final class TvActivity extends Activity {
         if (state != null) session.updateState(state);
         new Thread(() -> {
             try {
-                LanServer next = new LanServer(current.address, 8787, getAssets()::open, session);
+                LanServer next = new LanServer(current.address, LanServer.PORT, getAssets()::open, session);
                 main.post(() -> {
-                    if (lan == current) server = next;
-                    else next.close();
+                    if (lan != current) {
+                        next.close();
+                        return;
+                    }
+                    server = next;
+                    discovery = PairingDiscovery.forNetwork(
+                            getApplicationContext(), current.network, main::post);
                 });
             } catch (IOException | SecurityException unavailable) {
-                main.post(() -> { if (lan == current) lan = null; });
+                main.post(() -> { if (lan == current) disconnect(); });
             }
         }, "lan-bind").start();
     }
@@ -127,6 +135,7 @@ public final class TvActivity extends Activity {
         hide();
         if (server != null) server.close();
         server = null;
+        discovery = null;
         bridge = null;
     }
 
@@ -135,7 +144,7 @@ public final class TvActivity extends Activity {
     private void tick() {
         if (!running) return;
         Lan current = findLan();
-        if (!Objects.equals(lan, current)) connect(current);
+        if (!Objects.equals(lan, current) || (server != null && !server.isOpen())) connect(current);
         if (bridge != null) {
             bridge.expire();
             player.tick(bridge);
@@ -166,6 +175,7 @@ public final class TvActivity extends Activity {
     }
 
     private void hide() {
+        if (discovery != null) discovery.setVisible(false);
         overlay.setVisibility(View.GONE);
         offer = null;
         comparison = shownCode = null;
@@ -185,6 +195,7 @@ public final class TvActivity extends Activity {
     private void refresh() {
         image.setVisibility(View.GONE);
         if (offer != null) {
+            if (discovery != null) discovery.setVisible(false);
             if (!bridge.active(offer) || SystemClock.elapsedRealtime() >= offerUntil) { hide(); return; }
             heading.setText("Play audio from this device?");
             info.setText("Experimental LAN stream\n" + offer.peer().getHostAddress() +
@@ -194,6 +205,10 @@ public final class TvActivity extends Activity {
         }
         Bridge.Panel panel = bridge.panel();
         comparison = panel.compare();
+        // Older NSD implementations publish on every network and cannot be scoped.
+        boolean scoped = Build.VERSION.SDK_INT >= 33 || singleNetwork;
+        discovery.setVisible(resumed && scoped && server.isOpen()
+                && comparison == null && panel.code() != null);
         if (comparison != null) {
             heading.setText(Bridge.ESP_NAME.equals(panel.name())
                     ? "Allow ESP input and SD downloads?" : "Allow this controller?");
@@ -242,7 +257,7 @@ public final class TvActivity extends Activity {
                 }
             }
         } else if (key.equals("menu")) {
-            if (server == null) toast("Connect to a private Wi-Fi or Ethernet LAN, then retry.");
+            if (server == null || !server.isOpen()) toast("Connect to a private Wi-Fi or Ethernet LAN, then retry.");
             else { bridge.open(); show(); }
         } else if (!player.control(key)) {
             renderer.send("{\"v\":1,\"type\":\"input\",\"key\":\"" + key + "\"}");
@@ -288,6 +303,18 @@ public final class TvActivity extends Activity {
         running = true;
         renderer.view.onResume();
         tick();
+    }
+
+    @Override protected void onResume() {
+        super.onResume();
+        resumed = true;
+        if (visible()) refresh();
+    }
+
+    @Override protected void onPause() {
+        resumed = false;
+        if (discovery != null) discovery.setVisible(false);
+        super.onPause();
     }
 
     @Override protected void onStop() {

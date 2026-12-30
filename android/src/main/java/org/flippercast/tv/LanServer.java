@@ -14,6 +14,8 @@ import static java.nio.charset.StandardCharsets.*;
 import static org.flippercast.tv.Bridge.*;
 
 final class LanServer implements Closeable {
+    static final int PORT = 8787;
+
     interface Assets { InputStream open(String path) throws IOException; }
 
     private final ServerSocket listener;
@@ -31,6 +33,8 @@ final class LanServer implements Closeable {
         host = address.getHostAddress() + ":" + listener.getLocalPort();
         new Thread(this::accept, "phone-http").start();
     }
+
+    boolean isOpen() { return !listener.isClosed(); }
 
     private void accept() {
         while (!listener.isClosed()) {
