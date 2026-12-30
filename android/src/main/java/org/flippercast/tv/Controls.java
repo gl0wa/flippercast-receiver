@@ -13,15 +13,18 @@ import static android.view.MotionEvent.*;
 /** Navigation is independent of the two gamepad telemetry slots. */
 final class Controls implements InputManager.InputDeviceListener {
     private final Consumer<String> send;
-    private final Consumer<String> navigate;
     private final int[] devices = {-1,-1};
     private final int[] buttons = new int[2];
     private final int[][] axes = new int[2][4];
     private final String[] directions = {"",""};
 
-    Controls(Consumer<String> send, Consumer<String> navigate) {
+    Controls(Consumer<String> send) {
         this.send = send;
-        this.navigate = navigate;
+    }
+
+    // Only the renderer knows whether the receiving screen is currently a game.
+    void moveFocus(String direction) {
+        send.accept("{\"v\":1,\"type\":\"padFocus\",\"key\":" + Wire.JSON.toJson(direction) + "}");
     }
 
     static String key(int code) {
@@ -64,7 +67,7 @@ final class Controls implements InputManager.InputDeviceListener {
             int amount = code == KEYCODE_DPAD_LEFT || code == KEYCODE_DPAD_UP ? -1000 : 1000;
             axes[i][axis] = event.getAction() == KeyEvent.ACTION_DOWN ? amount : 0;
             report(i);
-            if (event.getAction() == KeyEvent.ACTION_DOWN) navigate.accept(key(code));
+            if (event.getAction() == KeyEvent.ACTION_DOWN) moveFocus(key(code));
             return true;
         }
         int mask = switch(event.getKeyCode()) {
@@ -98,7 +101,7 @@ final class Controls implements InputManager.InputDeviceListener {
         axes[i] = new int[]{x,y,axis(event, AXIS_Z),axis(event, AXIS_RZ)};
         String direction = Math.abs(x) > 550 ? (x > 0 ? "right" : "left") :
                 Math.abs(y) > 550 ? (y > 0 ? "down" : "up") : "";
-        if (!direction.equals(directions[i]) && !direction.isEmpty()) navigate.accept(direction);
+        if (!direction.equals(directions[i]) && !direction.isEmpty()) moveFocus(direction);
         directions[i] = direction;
         report(i);
         return true;

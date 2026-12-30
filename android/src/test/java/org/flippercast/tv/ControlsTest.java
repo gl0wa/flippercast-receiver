@@ -5,6 +5,16 @@ import static android.view.KeyEvent.*;
 import static org.junit.Assert.assertEquals;
 
 public class ControlsTest {
+    @Test public void padDirectionsAreSeparateFromRemoteInput() throws Exception {
+        var messages = new java.util.ArrayList<String>();
+        Controls controls = new Controls(messages::add);
+        controls.moveFocus("left");
+        assertEquals(1, messages.size());
+        var event = Wire.parse(messages.get(0));
+        assertEquals("padFocus", Wire.string(event, "type"));
+        assertEquals("left", Wire.string(event, "key"));
+    }
+
     @Test public void remoteAndControllerAliases() {
         assertEquals("ok", Controls.key(KEYCODE_DPAD_CENTER));
         assertEquals("ok", Controls.key(KEYCODE_BUTTON_A));

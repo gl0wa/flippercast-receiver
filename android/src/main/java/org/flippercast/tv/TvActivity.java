@@ -41,7 +41,7 @@ public final class TvActivity extends Activity {
         super.onCreate(saved);
         renderer = new Renderer(this, this::fromTv);
         player = new Player(main, renderer::send, () -> toast("Stream unavailable. Retry from the ESP."));
-        controls = new Controls(renderer::send, renderer::moveFocus);
+        controls = new Controls(renderer::send);
         FrameLayout root = new FrameLayout(this);
         root.addView(renderer.view);
         overlay = new LinearLayout(this);

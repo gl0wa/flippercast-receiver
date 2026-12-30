@@ -39,7 +39,7 @@ Examples of input to the TV follow. Use one JSON object per message.
 {"v":1,"type":"player","id":"sd","playing":true,"position":5,"duration":120}
 ```
 
-- Input keys are `up down left right ok back play pause playpause next previous`. Default player is 1. When the screen is `game`, send joystick movement as pad events only. Continue to send remote navigation keys separately.
+- Input keys are `up down left right ok back play pause playpause next previous`. Default player is 1. When the screen is `game`, send joystick movement as pad events only. Continue to send remote navigation keys separately. Android and the AtomCast adapter use an internal `padFocus` event for directional menu edges. The renderer drops these during gameplay so one sample cannot move two players.
 - For `type: "package"` or `type: "catalog"`, provide `raw` containing the original UTF-8 JSON text or a parsed object under the matching `package` or `catalog` field. Raw text wins. The SDK limits are 16 KiB and 256 KiB. No executable content is accepted.
 - The default browser profile exposes Wi-Fi, player and controller views. Explicit SDK capabilities must match the running mode and version and override automatic capability detection. An explicit denial wins. A change that revokes a permission closes the active view.
 - Wi-Fi rows contain channel 1–14, AP count and strongest RSSI in dBm. Single observations may use `channel`, `count` and `rssi`. Frequency is in Hz. Times shown are local observation arrival times. No SSID, MAC, payload or transmit control is needed.

@@ -1,4 +1,5 @@
 import test from 'node:test';
+import {Channel, atom} from '../channel.mjs';
 import assert from 'node:assert/strict';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
@@ -82,12 +83,24 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await send({type:'pad',player:2,connected:true,axes:[0,0,500,0],buttons:1});
   await capture('controller');
   assert.equal(await page.locator('.lamp.on').count(),1);
-  await input('ok right right right right');
+  await input('ok');
+  // Replay actual AtomCast conversion. P1 must advance exactly one square.
+  const converted = [];
+  const channel = new Channel(event => converted.push(event), () => {});
+  await channel.receive(atom,'controller',{pad:[1000,0,0,0,0,0,true]});
+  assert.deepEqual(converted.map(e => e.type),['pad','padFocus']);
+  for (const event of converted) await send(event);
+  assert.equal(await page.locator('.cell').nth(19).innerText(),'1');
+  await input('right right right');
   assert.equal((await state()).screen,'game');
   assert.match(await body(),/P1\s+1/);
   await send({type:'pad',player:2,connected:true,axes:[-1000,0,0,0],buttons:0});
+  await send({type:'padFocus',key:'left'});
   assert.equal(await page.locator('.cell').nth(25).innerText(),'2');
-  await input('back right ok right ok');
+  assert.equal(await page.locator('.cell').nth(22).innerText(),'1');
+  await input('back');
+  await send({type:'padFocus',key:'right'});
+  await input('ok right ok');
   assert.match(await body(),/Looking for P2/);
   await input('back back back right ok ok right ok ok');
   assert.equal(await id(),'b-sd');

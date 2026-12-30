@@ -46,3 +46,19 @@ test('media capabilities reject alternate encodings and remote origins',()=>{
   for(const host of ['10.0.0.299','10.01.1.9','127.0.0.1','172.32.0.1','localhost','10.1.1.1@example.org','169.254.169.254']) assert.ok(!mediaURL('http://'+host+path))
   assert.ok(!mediaURL('http://10.1.1.1'+path+'?other'))
 })
+test('AtomCast held sticks emit one menu edge and preserve Back', async () => {
+  const {events, channel} = setup()
+  const sample = (x, buttons = 0) => channel.receive(atom, 'A', {
+    pad: [x, 0, 0, 0, buttons, 0, true],
+    pad2: [-1000, 0, 0, 0, 0, 0, true],
+  })
+  await sample(1000)
+  await sample(1000)
+  await sample(1000, 2)
+  await sample(0)
+  await sample(1000)
+  assert.deepEqual(events.filter(e => e.key).map(e => [e.type, e.key]), [
+    ['padFocus', 'right'], ['input', 'back'], ['padFocus', 'right'],
+  ])
+  assert.equal(events.filter(e => e.type === 'pad' && e.player === 2).length, 5)
+})
