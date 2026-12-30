@@ -81,8 +81,15 @@ function publish(pkg, release) {
 }
 
 export function studio(root, send, reviewSD) {
-  let pkg = template('action');
-  function edit() {
+  let current;
+  function edit(project) {
+    const open = prepare(project);
+    open();
+  }
+
+  // Build controls before a restore writes storage. The returned commit only
+  // swaps in prepared nodes, so a failed save leaves the open editor intact.
+  function prepare(pkg) {
     const m = pkg.manifest, main = pkg.main;
     const hero = box('screen');
     const status = el('p', { role: 'status', className: 'validation' });
@@ -124,13 +131,13 @@ export function studio(root, send, reviewSD) {
       const file = el('input', { type: 'file', accept: '.json,application/json' });
       sheet('New project', note('Starting a template or opening a file replaces this draft. Export any changes first.'),
         ...Object.entries(templates).map(([type, [name]]) => button(name, () => {
-          pkg = template(type);
-          edit();
+          edit(template(type));
           $('dialog').close();
         })),
         el('hr'), field('Existing package', file), task('Open package', async () => {
-          pkg = parse('package', await read(file.files[0], limits.package));
-          edit();
+          const project = parse('package', await read(file.files[0], limits.package));
+          if (!file.isConnected || !$('dialog').open) return;
+          edit(project);
           $('dialog').close();
         }));
     }
@@ -138,8 +145,10 @@ export function studio(root, send, reviewSD) {
       const file = el('input', { type: 'file', accept: '.json,application/json' });
       sheet('Import artwork', note('Choose a FlipperCast manifest to copy its inline glyph and colour.'),
         field('Manifest JSON', file), task('Apply artwork', async () => {
-          m.artwork = parse('manifest', await read(file.files[0], limits.manifest)).artwork;
-          edit();
+          const manifest = parse('manifest', await read(file.files[0], limits.manifest));
+          if (!file.isConnected || !$('dialog').open) return;
+          m.artwork = manifest.artwork;
+          edit(pkg);
           $('dialog').close();
         }));
     }
@@ -172,7 +181,7 @@ export function studio(root, send, reviewSD) {
       }
     }
     const description = el('textarea', { rows: 2, value: m.description, oninput() { m.description = description.value; preview(); } });
-    root.replaceChildren(box('row', el('h1', {}, 'Studio'), button('New or import', start)), hero,
+    const nodes = [box('row', el('h1', {}, 'Studio'), button('New or import', start)), hero,
       box('card stack', title('App details'), input('App name', m, 'name'), field('Description', description),
         input('App ID', m, 'id', { spellcheck: false, autocapitalize: 'none' }),
         box('split', input('Version', m, 'version'), select('Category', m.category, choices(['games', 'tools', 'media', 'education']), v => m.category = v)),
@@ -187,8 +196,13 @@ export function studio(root, send, reviewSD) {
         input('Boards (comma separated)', m, 'boards', {}, v => v.split(',').map(s => s.trim())),
         box('split', input('Runtime', m, 'runtime'), input('SDK', m, 'sdk'))),
       note('This draft stays in memory. Export it before reloading. For a new release, increment the version.'),
-      task('Validate package', validate), status, output);
+      task('Validate package', validate), status, output];
     preview();
+    return () => {
+      current = pkg;
+      root.replaceChildren(...nodes);
+    };
   }
-  edit();
+  edit(template('action'));
+  return { current: () => current, prepare };
 }

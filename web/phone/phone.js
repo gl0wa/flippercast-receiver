@@ -235,8 +235,8 @@ function render() {
   }
 }
 render();
-library($('#library'), send, () => !!session, reviewSD);
-studio($('#studio'), send, reviewSD);
+const editor = studio($('#studio'), send, reviewSD);
+library($('#library'), send, () => !!session, reviewSD, editor);
 if (!session && /^\d{6}$/.test(fromQR)) {
   $('#code').value = fromQR;
   pair(fromQR);

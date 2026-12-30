@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { crc32 } from 'node:zlib';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
@@ -273,4 +274,162 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   active = false;
   await button(phone, 'Pair TV').waitFor();
   assert.deepEqual(errors, []);
+});
+
+test('offline backup validates before consent and restores atomically without contacting a host', async t => {
+  const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
+  t.after(() => browser.close());
+  const page = await browser.newPage({ viewport: { width: 360, height: 740 } });
+  page.setDefaultTimeout(4000);
+  const unexpected = [];
+  page.on('pageerror', error => unexpected.push(error.message));
+  let loading = true;
+  await page.route('**/*', route => {
+    const { origin, pathname } = new URL(route.request().url());
+    if (loading && origin === host && /^\/(?:[\w-]+\.(?:js|css|svg))?$/.test(pathname)) {
+      const name = pathname.slice(1) || 'index.html';
+      return route.fulfill({ path: fileURLToPath(new URL(name, import.meta.url)) });
+    }
+    unexpected.push(route.request().url());
+    return route.abort();
+  });
+  const key = 'flippercast.sources.1';
+  const saved = () => page.evaluate(key => localStorage.getItem(key), key);
+  const click = name => select(page, name);
+  const choose = async buffer => {
+    await page.getByLabel('Phone backup').setInputFiles(file('backup.json', buffer));
+    await click('Review backup');
+    await page.locator('dialog #error:not(:empty), dialog #modal-title:text-is("Review restore")').waitFor();
+  };
+  const download = async () => {
+    const event = page.waitForEvent('download');
+    await click('Save backup');
+    return readFile(await (await event).path());
+  };
+  await page.goto(host);
+  const source = { ...snapshots[1], enabled: false, url: example, previous: snapshots[0] };
+  await page.evaluate(({ key, source }) => {
+    localStorage.setItem(key, JSON.stringify([source]));
+    localStorage.setItem('unrelated', 'private-marker');
+    sessionStorage.setItem('ticket', 'session-marker');
+  }, { key, source });
+  await page.reload();
+  loading = false;
+  await click('Studio');
+  const name = page.getByLabel('App name');
+  await name.fill('Lucky 🎲');
+  await click('Catalogues');
+  await click('Backup & restore');
+  assert.equal(JSON.parse(await download()).draft, null);
+  await page.getByLabel(/Current Studio draft/).check();
+  const bytes = await download();
+  assert.doesNotMatch(bytes.toString(), /private-marker|session-marker|example\.org|previous|ticket|io\.github\.gl0wa\.official/);
+  const data = JSON.parse(bytes);
+  assert.deepEqual(data.sources[0].files, source.files);
+  assert.equal(JSON.parse(data.draft).manifest.name, 'Lucky 🎲');
+  await click('Close');
+  await page.locator('.card.source').click();
+  await click('Remove');
+  await click('Confirm removal');
+  await click('Studio');
+  await name.fill('Keep me');
+  await click('Catalogues');
+  await click('Backup & restore');
+
+  // Reseal malformed inputs independently so the SDK and conflict checks run.
+  function modified(change) {
+    const { format, sources, draft } = structuredClone(data);
+    const payload = { format, sources, draft };
+    change(payload, sources[0]);
+    const sum = crc32(JSON.stringify(payload)).toString(16).padStart(8, '0');
+    return Buffer.from(JSON.stringify({ crc32: sum, ...payload }));
+  }
+  const digest = source.catalog.releases[0].sha256;
+  for (const [buffer, error] of [
+    [Buffer.alloc(2097153), /exceeds/],
+    [Buffer.from([0xff]), /Invalid backup/],
+    [Buffer.from(bytes.toString().replace('Lucky', 'Lumpy')), /checksum/],
+    [Buffer.from('{"format":"extra",' + bytes.toString().slice(1)), /Invalid phone backup/],
+    [modified((_, s) => s.url = example), /Invalid phone backup/],
+    [modified((_, s) => s.files.extra = '{}'), /Unexpected package/],
+    [modified((_, s) => s.files[digest] = '!' + s.files[digest].slice(1)), /SHA-256 mismatch/],
+    [modified(p => p.draft = '{}'), /required/],
+    [modified((p, s) => p.sources.push(s)), /Repeated catalogue/],
+    [modified((p, s) => p.sources = Array(17).fill(s)), /exceeds 16/],
+    [modified((_, s) => s.catalog = JSON.stringify({ ...source.catalog, publisher: 'Imposter' })), /bundled catalogue/],
+  ]) {
+    await choose(buffer);
+    assert.match(await page.locator('#error').innerText(), error);
+    assert.equal(await saved(), '[]');
+  }
+
+  await choose(bytes);
+  await page.getByText('Verified package included').waitFor();
+  await click('Apply restore');
+  await page.getByText('Confirm each item before restoring.').waitFor();
+  await page.getByLabel(/Trust this source/).check();
+  await click('Apply restore');
+  assert.equal(await saved(), '[]');
+  await click('Close');
+  await click('Backup & restore');
+  await choose(bytes);
+  await page.getByLabel(/Trust this source/).check();
+  await page.getByLabel(/Replace current Studio draft/).check();
+  await page.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    Storage.prototype.setItem = function () {
+      Storage.prototype.setItem = set;
+      throw new DOMException('Full', 'QuotaExceededError');
+    };
+  });
+  await click('Apply restore');
+  await page.getByText(/Cannot save/).waitFor();
+  assert.equal(await saved(), '[]');
+  assert.equal(await name.inputValue(), 'Keep me');
+  await click('Apply restore');
+  assert.deepEqual(JSON.parse(await saved()), [{ catalog: source.catalog, enabled: false, files: source.files }]);
+  await page.locator('.card.source').filter({ hasText: 'Disabled' }).waitFor();
+  await click('Studio');
+  assert.equal(await name.inputValue(), 'Lucky 🎲');
+  await name.fill('Editable');
+  await click('Validate package');
+  await page.locator('.validation').filter({ hasText: 'Valid package' }).waitFor();
+
+  await click('Catalogues');
+  await click('Backup & restore');
+  const before = await saved();
+  for (const [change, error] of [[{ name: 'Different' }, /Conflicting saved/], [{ id: 'org.other.source' }, /Conflicting app/]]) {
+    await choose(modified((_, s) => s.catalog = JSON.stringify({ ...source.catalog, ...change })));
+    assert.match(await page.locator('#error').innerText(), error);
+    assert.equal(await saved(), before);
+  }
+  // Identical indexes can restore missing files without changing local settings.
+  await click('Close');
+  await page.locator('.card.source').click();
+  await click('Remove');
+  await click('Confirm removal');
+  await click('+ Add');
+  await page.getByLabel('Address or pasted JSON').fill(JSON.stringify(source.catalog));
+  await click('Preview catalogue');
+  await page.getByLabel(/Import changed from/).check();
+  await click('Approve catalogue');
+  await click('Close');
+  await click('Backup & restore');
+  await choose(modified(p => p.draft = null));
+  await page.getByText(/Merge verified files/).waitFor();
+  await page.getByLabel(/Trust this source/).check();
+  await click('Apply restore');
+  assert.deepEqual(JSON.parse(await saved()), [{ catalog: source.catalog, enabled: true, files: source.files }]);
+  assert.equal(await name.inputValue(), 'Editable');
+
+  await click('Backup & restore');
+  await choose(bytes);
+  await page.getByLabel(/Trust this source/).check();
+  await page.getByLabel(/Replace current Studio draft/).check();
+  await page.evaluate(key => localStorage.setItem(key, '[]'), key);
+  await click('Apply restore');
+  await page.getByText(/unavailable or changed/).waitFor();
+  assert.equal(await saved(), '[]');
+  assert.equal(await name.inputValue(), 'Editable');
+  assert.deepEqual(unexpected, []);
 });
