@@ -42,7 +42,9 @@ Use Node 22.12+ and the pinned phone lockfile. Run the following in a clean chec
 node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
 ```
 
-See the TV and phone guides to regenerate checked-in bundles from pinned sibling sources. Enable GitHub Pages with GitHub Actions as the source on the fork. The [Pages workflow](.github/workflows/pages.yml) publishes only the hybrid entry point and TV assets. [Android builds](.github/workflows/android.yml) have their own APK asset checks. Code is MIT unless noted. Third-party notices ship with each build. Google CAF, Android System WebView and TV firmware are vendor components.
+Pull requests run this same suite with the GitHub-hosted Chrome version recorded in the job log. To reproduce that path with an installed Chrome, set `BROWSER_CHANNEL=chrome` on the test command. Deployments and runners without Chrome use Playwright’s pinned Chromium headless shell.
+
+See the TV and phone guides to regenerate checked-in bundles from pinned sibling sources. Enable GitHub Pages with GitHub Actions as the source on the fork. The [Pages workflow](.github/workflows/pages.yml) publishes the hybrid entry point, TV assets and standalone Studio. [Android builds](.github/workflows/android.yml) have their own APK asset checks. Code is MIT unless noted. Third-party notices ship with each build. Google CAF, Android System WebView and TV firmware are vendor components.
 
 ## Inspect what runs
 
