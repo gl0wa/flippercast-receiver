@@ -12,6 +12,22 @@ Use a trusted, isolated Wi-Fi network. The Android receiver serves these static 
 
 Approved indexes and verified files use localStorage at this receiver's origin. Disable, enable and remove affect this phone. Use TV Sources to manage its copy. Refresh asks for a new index and approval. The previous index and any cached packages remain available for explicit rollback. Recheck changes to identity, permissions and versions. Changed releases under the same version and app conflicts across saved sources are rejected. If storage is full, remove an unused source or free site storage before retrying. Clearing site data removes local copies.
 
+## Back up and restore this phone
+
+1. Open **Catalogues → Backup & restore**. Select the approved catalogues to save, including any disabled ones you want. Check **Current Studio draft** to include the open project. It must pass package validation. Choose **Save backup** and keep the unencrypted JSON file private. You can save the draft alone.
+2. On the destination phone, open the same panel and choose the file under **Phone backup**. Choose **Review backup**. Compare each publisher, repository, app ID, version, permissions and digest with a trusted source. Anyone can create a matching checksum. Close the sheet to cancel.
+3. Check each source you trust. If the file contains a draft, save any current edits first and confirm replacement. **Apply restore** adds the catalogues on this phone and opens the draft for editing in **Studio**. The draft stays in memory until reload. Nothing is sent to a TV or Flipper.
+
+The backup includes current indexes, enabled flags and verified cached package text. Public repository references and content you put in the project travel with it. Download addresses, previous versions, bundled status, pairing codes, tickets, sessions and device state are excluded. Backup and restore make no network requests. Import the original address separately to reconnect an offline catalogue to its download host.
+
+An identical saved index keeps its local settings, history and existing files and gains any verified files from the backup. A different index with the same ID, an app shared by different sources, or a conflict with a bundled publisher or repository blocks the restore. Resolve conflicts separately or export a smaller selection. The phone prepares the changes before saving all catalogue data in one storage write. If verification or saving fails, the current catalogues and draft stay intact. Free space and retry, or reload after saving edits if another tab changed the library.
+
+### Backup format and limits
+
+Version `flippercast.phone.1` uses compact UTF-8 JSON with fields `crc32`, `format`, `sources` and `draft`, in that order. CRC-32 covers the compact object without the first field and detects accidental corruption. Each source contains `catalog` (index JSON text), `enabled` (boolean) and `files` (SHA-256 to exact UTF-8 package text). The draft is package JSON text or null. Keep the file as downloaded. Reformatting it can invalidate it.
+
+Each file allows up to 2 MiB, 16 catalogues, 128 releases total and one draft. SDK limits still apply, including 256 KiB and 64 releases per index and 16 KiB per package or draft. The phone checks schemas, package sizes, SHA-256 digests and manifest matches on export and import. Index-only entries remain available without downloading anything.
+
 ## Send to Flipper SD
 
 1. Pair the phone and the ESP bridge with the same local Android TV receiver. Keep the receiver open. Use trusted devices and only one paired bridge during the transfer. The receiver offers the package to the first eligible bridge that polls.
@@ -47,4 +63,4 @@ npx playwright install chromium
 npm test
 ```
 
-With a local Chrome installation use `BROWSER_CHANNEL=chrome npm test` instead of installing Chromium. The browser harness routes all requests in memory, loads the real sibling TV renderer and simulates Android pairing, messages and expiry. It checks a 448 × 998 mobile viewport and smaller and wider layouts, permissions, QR decoding, explicit network access, exact package exports, corruption rejection, private preview, TV installation, launch and remote input. The suite also checks SD permission review, cancellation before sending, exact Unicode bytes, 400/409 errors, all four simulated transfer states and sender-session cleanup. CI can run the same suite with `npm ci --ignore-scripts && npx playwright install --with-deps chromium && npm test` from this directory. Browser tests do not establish physical Pixel or Android TV support, camera behavior, LAN reliability or network-boundary isolation.
+With a local Chrome installation use `BROWSER_CHANNEL=chrome npm test` instead of installing Chromium. The browser harness routes all requests in memory, loads the real sibling TV renderer and simulates Android pairing, messages and expiry. It checks a 448 × 998 mobile viewport and smaller and wider layouts, permissions, QR decoding, explicit network access, exact package exports, corruption rejection, private preview, TV installation, launch and remote input. The suite also checks SD permission review, cancellation before sending, exact Unicode bytes, 400/409 errors, all four simulated transfer states and sender-session cleanup. CI can run the same suite with `npm ci --ignore-scripts && npx playwright install --with-deps chromium && npm test` from this directory. Backup tests exercise local downloads and file selection, consent, corruption and size limits, conflict handling, stale storage, quota failure, exact package recovery and draft editing with all requests intercepted. Browser tests do not establish physical Pixel or Android TV support, camera behavior, LAN reliability or network-boundary isolation.

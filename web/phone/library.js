@@ -2,6 +2,7 @@ import { limits, parse, verifyPackage, compatibility } from './sdk.js';
 import { snapshots, exampleHost } from './snapshots.js';
 import { $, el, box, title, button, field, note, task, sheet, artwork, tell, encode, save } from './ui.js';
 import { read, address, download, fromFiles, qrText } from './imports.js';
+import { exportBackup, readBackup } from './backup.js';
 
 const storage = 'flippercast.sources.1';
 const origin = source => source.url || (source.bundled ? 'Bundled snapshot' : 'Offline import');
@@ -44,34 +45,134 @@ function details(release) {
       el('code', {}, 'SHA-256 ' + release.sha256)));
 }
 
-export function library(root, send, paired, reviewSD) {
+function checkPublisher(catalog) {
+  const pinned = snapshots.find(item => item.catalog.id === catalog.id);
+  if (pinned && (catalog.publisher !== pinned.catalog.publisher || catalog.source !== pinned.catalog.source))
+    throw Error('Publisher or repository conflicts with a bundled catalogue.');
+  // A later saved version must never hide a changed release in the bundled snapshot.
+  if (pinned) changes(pinned, { catalog });
+  return pinned;
+}
+
+function overlaps(a, b) {
+  return a.releases.some(r => b.releases.some(other => other.manifest.id === r.manifest.id));
+}
+
+export function library(root, send, paired, reviewSD, editor) {
+  let savedText;
   let sources = [];
   try {
-    const saved = JSON.parse(localStorage.getItem(storage) || '[]');
+    const text = localStorage.getItem(storage);
+    const saved = JSON.parse(text ?? '[]');
     for (const item of saved) {
       parse('catalog', encode(JSON.stringify(item.catalog)));
       if (item.url) address(item.url, true);
     }
     sources = saved;
+    savedText = text;
   } catch { tell('Saved catalogues unavailable. Import them again.'); }
 
-  function store(items) {
-    try { localStorage.setItem(storage, JSON.stringify(items)); }
-    catch { throw Error('Cannot save. Allow site storage or free space and retry.'); }
-    sources = items;
-    render();
+  function checkFresh() {
+    if (savedText === undefined || localStorage.getItem(storage) !== savedText)
+      throw Error('Saved catalogues unavailable or changed. Reload and review again.');
   }
 
-  function render() {
-    root.replaceChildren(box('row', el('h1', {}, 'Catalogues'), button('+ Add', () => add(), 'primary')),
+  function store(items) {
+    const nodes = libraryCards(items);
+    const text = JSON.stringify(items);
+    checkFresh();
+    try { localStorage.setItem(storage, text); }
+    catch { throw Error('Cannot save. Allow site storage or free space and retry.'); }
+    savedText = text;
+    sources = items;
+    root.replaceChildren(...nodes);
+  }
+
+  function libraryCards(items) {
+    return [box('row', el('h1', {}, 'Catalogues'), button('+ Add', () => add(), 'primary')),
       note('Approved on this phone. Send a catalogue to TV, then choose an app to transfer.'),
-      ...sources.map(source => button(box('row', box('grow', title(source.catalog.name),
+      ...items.map(source => button(box('row', box('grow', title(source.catalog.name),
         note(source.catalog.publisher + ' · ' + count(source.catalog))),
       box('tag', source.enabled ? 'Enabled' : 'Disabled')), () => manage(source), 'card source')),
       box('card', title('Offline collection'), note('Try a bundled catalogue without internet access.'),
         ...snapshots.map(item => task(box('row', artwork(item.catalog.releases[0].manifest.artwork),
           box('grow', el('strong', {}, item.catalog.name), note(count(item.catalog) + ' · ' + item.catalog.publisher)),
-          '›'), () => preview({ ...item, bundled: true }), 'source'))));
+          '›'), () => preview({ ...item, bundled: true }), 'source'))),
+      button('Backup & restore', backup)];
+  }
+
+  function backup() {
+    const choices = sources.map(() => el('input', { type: 'checkbox', checked: true }));
+    const includeDraft = el('input', { type: 'checkbox' });
+    const file = el('input', { type: 'file', accept: '.json,application/json' });
+    sheet('Offline backup',
+      note('Save a private, unencrypted file. Download addresses, rollback copies and pairing data stay here.'),
+      ...sources.map(({ catalog, files }, i) => checked(catalog.name + ' · ' + catalog.id +
+        ' · ' + Object.keys(files).length + ' cached', choices[i])),
+      checked('Current Studio draft · ' + editor.current().manifest.name, includeDraft),
+      task('Save backup', async () => {
+        const selected = sources.filter((_, i) => choices[i].checked);
+        if (selected.length) checkFresh();
+        for (const source of selected) checkPublisher(source.catalog);
+        const data = await exportBackup(selected, includeDraft.checked ? editor.current() : null);
+        if (selected.length) checkFresh();
+        if (file.isConnected && $('dialog').open) save('flippercast-phone.json', data);
+      }),
+      el('hr'), title('Restore from file'),
+      note('Up to 2 MiB, 16 catalogues, 128 releases and one valid draft. Review before applying.'),
+      field('Phone backup', file),
+      task('Review backup', async () => {
+        const selected = file.files[0];
+        const data = await readBackup(selected);
+        if (file.isConnected && $('dialog').open && file.files[0] === selected) reviewBackup(data);
+      }, ''));
+  }
+
+  function reviewBackup({ sources: incoming, draft }) {
+    const next = [...sources];
+    const checks = [];
+    function consent(text) {
+      const control = el('input', { type: 'checkbox' });
+      checks.push(control);
+      return checked(text, control);
+    }
+    const cards = incoming.map(source => {
+      const { catalog, files } = source;
+      const pinned = checkPublisher(catalog);
+      const old = sources.find(item => item.catalog.id === catalog.id);
+      if (old && JSON.stringify(old.catalog) !== JSON.stringify(catalog))
+        throw Error('Conflicting saved catalogue · ' + catalog.id + '. Review it separately before removing it.');
+      const conflict = sources.find(item => item !== old && overlaps(item.catalog, catalog));
+      if (conflict) throw Error('Conflicting app IDs in ' + conflict.catalog.name + '.');
+      const warnings = changes(pinned && { ...pinned, bundled: true }, source);
+      if (old) next[next.indexOf(old)] = { ...old, files: { ...old.files, ...files } };
+      else next.push(source);
+      return box('card stack', title(catalog.name), note('Publisher · ' + catalog.publisher),
+        note(catalog.id + ' · ' + catalog.source),
+        note(old ? 'Same saved index. Merge verified files and keep local settings.' :
+          'Add offline · ' + (source.enabled ? 'Enabled' : 'Disabled')),
+        ...warnings.map(message => box('notice', message)),
+        ...catalog.releases.map(release => box('stack', details(release),
+          note(files[release.sha256] ? 'Verified package included' : 'Index entry only'))),
+        consent('Trust this source · ' + catalog.id));
+    });
+    if (draft) {
+      const m = draft.manifest;
+      cards.push(box('card stack', title('Studio · ' + m.name), note(m.id + ' · v' + m.version),
+        note(m.author + ' · ' + m.source), note('Permissions · ' + perms(m)),
+        box('notice', 'Your open edits will be lost. The restored draft stays in memory until reload.'),
+        consent('Replace current Studio draft · ' + editor.current().manifest.name)));
+    }
+    sheet('Review restore',
+      box('notice', 'Check each publisher and repository independently. Checksums cannot prove who made this file.'),
+      ...cards, task('Apply restore', () => {
+        if (checks.some(control => !control.checked)) throw Error('Confirm each item before restoring.');
+        const openDraft = draft && editor.prepare(draft);
+        if (incoming.length) store(next);
+        if (openDraft) openDraft();
+        $('dialog').close();
+        tell(draft ? 'Restored. Open Studio to edit your draft.' : 'Restored on this phone.');
+      }));
   }
 
   function add(url = '', expectedId) {
@@ -104,14 +205,11 @@ export function library(root, send, paired, reviewSD) {
 
   function preview(source, expectedId) {
     const { catalog } = source;
-    const pinned = snapshots.find(item => item.catalog.id === catalog.id);
-    if (pinned && (catalog.publisher !== pinned.catalog.publisher || catalog.source !== pinned.catalog.source))
-      throw Error('Publisher or repository conflicts with a bundled catalogue.');
+    const pinned = checkPublisher(catalog);
     if (expectedId && catalog.id !== expectedId) throw Error('Catalogue ID changed. Add it as a new source.');
     const old = sources.find(item => item.catalog.id === catalog.id);
     const warnings = changes(old || (source.bundled ? null : pinned && { ...pinned, bundled: true }), source);
-    const conflicts = sources.filter(item => item !== old && item.catalog.releases.some(r =>
-      catalog.releases.some(other => other.manifest.id === r.manifest.id)));
+    const conflicts = sources.filter(item => item !== old && overlaps(item.catalog, catalog));
     const checks = warnings.map(() => el('input', { type: 'checkbox' }));
     const push = el('input', { type: 'checkbox', checked: paired(), disabled: !paired() });
     sheet('Review catalogue', title(catalog.name), note('Publisher · ' + catalog.publisher),
@@ -208,5 +306,5 @@ export function library(root, send, paired, reviewSD) {
         return card;
       }));
   }
-  render();
+  root.replaceChildren(...libraryCards(sources));
 }

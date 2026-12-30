@@ -12,7 +12,7 @@ with ZipFile('build/outputs/apk/debug/flippercast-tv-debug.apk') as apk:
     for target, required in (
         ('tv', 'index.html sdk.js snapshot.js tv.css tv.js art.js views.js THIRD_PARTY.txt'),
         ('phone', 'index.html phone.js phone.css studio.js library.js imports.js ui.js '
-                  'sdk.js qr.js snapshots.js mark.svg tv.svg THIRD_PARTY.txt')
+                  'backup.js sdk.js qr.js snapshots.js mark.svg tv.svg THIRD_PARTY.txt')
     ):
         for filename in required.split():
             path = f'{target}/{filename}'
