@@ -13,9 +13,20 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-      - run: npm ci --ignore-scripts && npx playwright install --with-deps chromium
+      - name: Install locked web tooling
         working-directory: web/phone
-      - run: node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
+        run: npm ci --ignore-scripts --no-audit --no-fund
+      - name: Select browser for verification
+        working-directory: web/phone
+        run: |
+          # PRs reuse the hosted image. Every deployment still tests the pinned browser.
+          if [[ "$GITHUB_EVENT_NAME" == pull_request ]] && google-chrome --version; then
+            echo "BROWSER_CHANNEL=chrome" >> "$GITHUB_ENV"
+          else
+            npx --no-install playwright install --with-deps --only-shell chromium
+          fi
+      - name: Test TV, phone, Studio and protocol
+        run: node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
       - run: |
           mkdir -p public/studio
           node web/phone/standalone.mjs public/studio/index.html
