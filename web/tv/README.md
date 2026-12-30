@@ -12,6 +12,16 @@ Open [index.html](index.html) directly in a modern Chromium browser, or load the
 
 Android TV installs persist in the local WebView, subject to quotas and eviction. Hybrid keeps the entire library in memory and discards it on exit. The UI reports session-only fallback. This path does **not** write to Flipper microSD. The presence of a view, pairing request or simulated browser input does not establish physical support. Hybrid devices that do not forward D-pad keys need a Flipper.
 
+## Updates, recovery and source history
+
+**Installed** shows the name, category and version you have. Open an app's details and choose **Versions & source**. Move left or right and press OK to inspect the installed, saved or offered release. Each record shows the app author and repository, permissions, size and SHA-256. Catalogue records also show the publisher claim, source ID and repository. New installs keep the catalogue name and bundled or imported origin even after removal. Older installs may show only the source ID. A disabled or removed source stops offering updates. You can still open or restore a compatible installed copy.
+
+**Updates** counts newer releases from enabled sources and failed attempts that need attention. Import a replacement index through Sources to discover new versions. The TV does no background fetching. Open an update to review the version change and compatibility, then select **Update** to compare permissions. Cancel is selected first. A successful update saves just the version it replaced.
+
+For **Roll back**, open Installed and select the saved version's rollback button. Confirm the change after checking the permissions. This swaps the two copies. **Restore** switches back to the newer one. Both actions verify the saved file again and work offline. Removing an app deletes both copies.
+
+If a file is missing, the TV requests its exact digest from the host. Send the original package text or import the file through Sources. Open **Updates** to revisit a failure, select **Retry** and confirm again. For a storage error, free space first. For a manifest mismatch, check the index and file with the publisher. A failed operation leaves the active version in place. **Dismiss failure** clears the reminder. The TV keeps up to eight recent failed attempts in memory, one per app and source. Replacing, disabling or removing an index clears pending installs from that index. Reloading clears all attempts.
+
 ## Source and package review
 
 Use Sources → Import files for one `catalog.json` plus its local `.fcp.json` files, or receive the index and original package text separately from a paired host. The Android pairing panel opens with a long Select press. Add from phone and Refresh request host assistance. Import an updated index to replace it explicitly. There is no automatic fetch, DNS lookup, QR service or use of URLs in metadata. Up to 12 sources are active in the library. Disabling hides a catalogue. Removing deletes its index and cached files. Neither removes already installed apps.
@@ -59,7 +69,7 @@ Examples of TV output follow.
 {"v":1,"type":"request","action":"player","command":"seek","id":"sd","position":15}
 ```
 
-Selection state contains the screen, nullable app and source IDs, and a zero-based focus index for that screen. Pairing actions are `pair`, `cancel`, `forget`. A missing package requests `action:"package"` with `sourceId`, `appId` and `sha256`. Player commands are `list`, `play`, `pause`, `seek` and `stop`. Requests are advisory. Validate on the host before performing any privileged action. Individual transports may support a subset.
+Selection state contains the screen (including `updates` and `versions`), nullable app and source IDs, and a zero-based focus index for that screen. Pairing actions are `pair`, `cancel`, `forget`. A missing package requests `action:"package"` with `sourceId`, `appId` and `sha256`. Player commands are `list`, `play`, `pause`, `seek` and `stop`. Requests are advisory. Validate on the host before performing any privileged action. Individual transports may support a subset.
 
 ## Rebuild and tests
 
@@ -70,7 +80,7 @@ The runtime is checked in. To rebuild it, use Node 22.12+ and sibling checkouts 
 node web/tv/sync.mjs
 git diff --exit-code -- web/tv/sdk.js web/tv/snapshot.js web/tv/THIRD_PARTY.txt
 (cd web/phone && npm ci && npx playwright install chromium)
-node --test web/tv/tv.test.mjs
+npm --prefix web/tv test
 ```
 
-The test uses the phone's pinned Playwright dependency, a virtual origin and a simulated host. It rejects unexpected HTTP requests. Set `BROWSER_CHANNEL=chrome` for installed Chrome, `TV_TEST_MP3=1` for a disposable FFmpeg test tone and cover, and `TV_CAPTURE=1` to refresh the five example screenshots. Browser tests do not establish WAN isolation or hardware compatibility.
+The test command runs the same suite as `node --test web/tv/tv.test.mjs` with the phone's pinned Playwright dependency, a virtual origin and a simulated host. The suite rejects unexpected HTTP requests and exercises update consent, source conflicts, rollback, quota failures, retries and hybrid memory isolation. Set `BROWSER_CHANNEL=chrome` for installed Chrome, `TV_TEST_MP3=1` for a disposable FFmpeg test tone and cover, and `TV_CAPTURE=1` to refresh the five example screenshots. Browser tests do not establish WAN isolation or hardware compatibility.

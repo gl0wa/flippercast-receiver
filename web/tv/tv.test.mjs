@@ -11,11 +11,12 @@ import { createHash } from 'node:crypto';
 const { chromium } = createRequire(new URL('../phone/package.json',import.meta.url))('playwright');
 
 // A virtual same-origin site. No DNS, running server, physical device or Google SDK needed.
-test('offline TV, hybrid iframe, input, consent and declarative views', async t => {
+async function tvHarness(t) {
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL});
   t.after(() => browser.close());
   const page = await browser.newPage({viewport:{width:1280,height:720},timezoneId:'UTC',locale:'en-GB'});
   const failures = [];
+  t.after(() => assert.deepEqual(failures,[]));
   if (process.env.TV_CAPTURE) {
     await page.clock.setFixedTime(new Date('2026-01-01T12:00:00Z'));
     await page.addInitScript(() => { Math.random = () => 0.62; });
@@ -50,6 +51,11 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   const click = selector => page.locator(selector).click({timeout:2000});
   const body = () => page.locator('body').innerText();
   await start();
+  return {page,state,send,input,id,click,body,capture};
+}
+
+test('offline TV, hybrid iframe, input, consent and declarative views', async t => {
+  const {page,state,send,input,id,click,body,capture} = await tvHarness(t);
   assert.equal(await page.locator('.card').count(),5);
   assert.match((await state()).appId,/controller$/);
   await page.keyboard.press('ArrowRight');
@@ -176,7 +182,12 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await click('#b-rollback');await input('right ok');
   assert.match(await body(),/previous version is unchanged/);
   assert.match(await body(),/Open v1.1.0/);
-  await click('#b-rollback');await input('right ok');
+  await input('back');
+  await click('#b-updates');
+  assert.match(await body(),/v1.1.0 → v1.0.0/);
+  await input('ok');
+  assert.equal(await id(),'b-rollback');
+  await input('ok right ok');
   assert.match(await body(),/Open v1.0.0/);
   await click('#b-remove');await input('right ok');
   await send({type:'catalog',catalog:{...catalog,publisher:'Another publisher'}});
@@ -230,5 +241,205 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
     for (const key of ['right','ok']) await FlipperCastTV.receive({v:1,type:'input',key});
   });
   assert.equal(await frame.evaluate(() => Boolean(window.triedStorage)),false);
-  assert.deepEqual(failures,[]);
+});
+
+async function catalogueFixture(page) {
+  const [dice,controller] = await page.evaluate(() => [JSON.parse(Object.values(snapshot[1].files)[0]),
+    JSON.parse(Object.values(snapshot[0].files)[0])]);
+  const source = {schemaVersion:'1.0.0',publisher:'Demo publisher',id:'org.test.store',
+    source:'https://example.org/store',name:'Demo store'};
+  return (version,extra = {},useController = false) => {
+    const pkg = useController ? controller : dice;
+    const manifest = {...pkg.manifest,id:'org.test.chance',name:'Chance',version,...extra};
+    const raw = JSON.stringify({...pkg,manifest}) + '\n';
+    const release = {schemaVersion:'1.0.0',path:'sample.fcp.json',manifest,size:Buffer.byteLength(raw),
+      sha256:createHash('sha256').update(raw).digest('hex')};
+    return {raw,release,catalog:{...source,releases:[release]}};
+  };
+}
+
+test('Installed, Updates and saved versions keep separate metadata and consent', async t => {
+  const {page,state,send,input,id,click,body} = await tvHarness(t);
+  const fixture = await catalogueFixture(page);
+  const first = fixture('1.0.0');
+  const second = fixture('1.1.0',{name:'Chance Plus'},true);
+  const read = () => page.evaluate(() => JSON.parse(localStorage.getItem('flippercast.library.v1')).installs[0]);
+  const approve = async catalog => {
+    await send({type:'catalog',catalog});
+    assert.equal(await id(),'b-cancel');
+    await input('right ok');
+  };
+  await approve(first.catalog);
+  await send({type:'package',raw:first.raw});
+  await input('ok right ok');
+  await approve(second.catalog);
+  await click('#b-installed');
+  assert.match(await body(),/Chance\nv1.0.0/i);
+  assert.doesNotMatch(await body(),/Chance Plus/);
+  await input('ok');
+  assert.match(await body(),/Review v1.1.0/);
+  await input('back up up right right right ok');
+  assert.equal((await state()).screen,'updates');
+  assert.match(await body(),/Chance Plus · v1.0.0 → v1.1.0/);
+  assert.match(await body(),/File needed/);
+  await input('ok right ok');
+  assert.match(await body(),/Current permissions · No permissions/);
+  assert.match(await body(),/Requested · Controller input/);
+  await input('back');
+  assert.equal((await read()).raw,first.raw);
+  await send({type:'package',raw:second.raw});
+  assert.equal(await page.locator('#notice').isVisible(),false,await body());
+  assert.match(await body(),/Update to v1.1.0/);
+  await input('right ok right ok');
+  assert.match(await body(),/Open v1.1.0/);
+  assert.equal((await read()).previous.raw,first.raw);
+  await input('right ok');
+  assert.match(await body(),/Roll back Chance · v1.1.0 → v1.0.0/);
+  await input('back');
+  assert.match(await body(),/Chance Plus/);
+  await click('#b-versions');
+  assert.match(await body(),/Imported · Demo store · Enabled/i);
+  assert.match(await body(),/Publisher · Demo publisher/);
+  assert.ok((await body()).includes(second.release.sha256));
+  await input('right ok');
+  assert.ok((await body()).includes(first.release.sha256));
+  assert.match(await body(),/org.test.store/);
+  await input('back');
+  assert.equal(await id(),'b-versions');
+  await click('#b-rollback');
+  await input('right ok');
+  assert.match(await body(),/Restore v1.1.0/);
+  await send({type:'catalog',catalog:fixture('1.0.0',{name:'Changed bytes'}).catalog});
+  assert.match(await body(),/another digest/);
+  await send({type:'catalog',catalog:fixture('1.1.0',{name:'Changed bytes'}).catalog});
+  assert.match(await body(),/another digest/);
+  await input('back');
+  await click('#b-sources');
+  await page.locator('.sourceRow').last().click();
+  await click('#b-toggle');
+  await input('back');
+  await click('#b-updates');
+  assert.match(await body(),/No updates/);
+  await click('#b-installed');
+  await input('ok');
+  assert.match(await body(),/Demo store · Disabled/);
+  await input('right ok right ok');
+  const restored = await read();
+  assert.equal(restored.raw,second.raw);
+  assert.equal(restored.previous.raw,first.raw);
+  assert.equal(restored.previous.previous,undefined);
+  await input('back');
+  await click('#b-sources');
+  await page.locator('.sourceRow').last().click();
+  await click('#b-delete');
+  await input('right ok');
+  await approve({...second.catalog,publisher:'Another publisher'});
+  await input('ok');
+  assert.match(await body(),/Another source owns/);
+  assert.equal(await page.locator('#b-install, #b-rollback, #b-remove').count(),0);
+  await input('back');
+  await click('#b-installed');
+  await input('ok');
+  assert.match(await body(),/Demo store · Source removed/);
+  await click('#b-versions');
+  assert.match(await body(),/Demo publisher/);
+});
+
+test('retry requests the exact release, verifies again and survives a failed write without persisting attempts', async t => {
+  const {page,send,input,id,click,body} = await tvHarness(t);
+  const fixture = await catalogueFixture(page);
+  const {raw,catalog,release} = fixture('1.0.0');
+  await page.evaluate(() => {
+    window.requests = [];
+    addEventListener('flippercast',e => { if (e.detail.action === 'package') requests.push(e.detail); });
+  });
+  await send({type:'catalog',catalog});
+  await input('right ok ok ok right ok');
+  assert.match(await body(),/Retry install/);
+  await input('back');
+  await click('#b-updates');
+  assert.match(await body(),/Failed attempts/i);
+  await input('ok ok right ok');
+  const request = {v:1,type:'request',action:'package',appId:release.manifest.id,sourceId:catalog.id,sha256:release.sha256};
+  assert.deepEqual(await page.evaluate(() => requests),[request,request]);
+  await send({type:'package',raw:raw.trim()});
+  assert.match(await body(),/digest differs/);
+  await send({type:'package',raw});
+  assert.match(await body(),/File verified/);
+  await page.evaluate(() => {
+    const save = Storage.prototype.setItem;
+    Storage.prototype.setItem = function() {
+      Storage.prototype.setItem = save;
+      throw new DOMException('Full','QuotaExceededError');
+    };
+  });
+  await input('ok right ok');
+  assert.match(await body(),/Free TV storage/);
+  await input('back');
+  assert.match(await body(),/Free TV storage/);
+  assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('flippercast.library.v1')).installs.length),0);
+  await input('ok ok');
+  assert.equal(await id(),'b-cancel');
+  await input('right ok');
+  assert.equal(await id(),'b-launch');
+  await input('back');
+  assert.match(await body(),/No updates or failed installs/);
+  const next = fixture('1.1.0');
+  await send({type:'catalog',catalog:next.catalog});
+  await input('right ok ok right ok right ok back');
+  await click('#b-updates');
+  assert.match(await body(),/Retry/);
+  await click('#b-sources');
+  await page.locator('.sourceRow').last().click();
+  await click('#b-toggle');
+  await input('back');
+  await click('#b-updates');
+  assert.match(await body(),/No updates or failed installs/);
+  await page.reload();
+  await click('#b-installed');
+  await input('ok');
+  assert.match(await body(),/Open v1.0.0/);
+});
+
+test('hybrid bounds retry history, rejects mismatched manifests and loses all changes on reload', async t => {
+  const {page,send,input,click,body} = await tvHarness(t);
+  const fixture = await catalogueFixture(page);
+  await page.addInitScript(() => Object.defineProperty(window,'localStorage',{get() {
+    window.triedStorage = true;
+    throw Error('Forbidden persistence on Cast');
+  }}));
+  await page.goto('https://tv.invalid/index.html?mode=hybrid');
+  const apps = Array.from({length:9},(_,i) => fixture('1.0.0',{id:'org.test.app' + i,name:'App ' + i}));
+  const releases = apps.map(({release},i) => ({...release,path:'app' + i + '.fcp.json'}));
+  releases[8].manifest = {...releases[8].manifest,name:'Index only'};
+  await send({type:'catalog',catalog:{...apps[0].catalog,releases}});
+  await input('right ok');
+  for (let i = 0; i < apps.length; i++) {
+    if (i === 5) await page.locator('.card').nth(i).click();
+    else await input(i ? 'right ok' : 'ok');
+    await input('ok');
+    assert.match(await body(),/Install for session/);
+    await input('right ok back');
+    assert.equal(await page.locator('.card').count(),9,await body());
+  }
+  await click('#b-updates');
+  assert.equal(await page.locator('.change').count(),8);
+  assert.doesNotMatch(await body(),/App 0/);
+  await input('ok');
+  await send({type:'package',raw:apps[8].raw});
+  assert.match(await body(),/Manifest mismatch/);
+  assert.equal(await page.locator('#b-launch').count(),0);
+  await click('#b-dismiss');
+  assert.equal(await page.locator('.change').count(),7);
+  await input('ok');
+  await send({type:'package',raw:apps[7].raw});
+  await input('ok right ok');
+  assert.match(await body(),/Open v1.0.0/);
+  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),false);
+  await page.reload();
+  await click('#b-updates');
+  assert.match(await body(),/No updates or failed installs/);
+  await click('#b-installed');
+  assert.equal(await page.locator('.card').count(),0);
+  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),false);
 });
