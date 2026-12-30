@@ -1,0 +1,7 @@
+{
+  "name": "@gl0wa/flippercast-tv",
+  "private": true,
+  "scripts": {
+    "test": "node --test tv.test.mjs"
+  }
+}

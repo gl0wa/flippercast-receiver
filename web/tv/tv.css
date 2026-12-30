@@ -69,6 +69,13 @@ p {color:var(--muted);margin:.55rem 0 1rem;white-space:pre-line;overflow-wrap:an
 .sourceRow:focus p {color:inherit}
 .sourceRow .name {font-size:1.15rem}
 .sourceRow p {font-size:.92rem}
+.change .warning {font-size:.9rem;margin-top:.35rem}
+.change:focus .warning {color:inherit}
+.change .pill {flex-shrink:0}
+.provenance h1 {font-size:1.55rem;margin-top:.25rem}
+.provenance p {margin:.45rem 0;font-size:.94rem}
+.provenance .warning {margin-top:.65rem;font-size:.9rem}
+.meta {flex-wrap:wrap}
 .center {display:flex;flex-direction:column;align-items:center;margin-top:2vh}
 .result {font-size:8rem;font-weight:800;line-height:1.3;color:var(--mint)}
 .chart,.trend {display:flex;gap:.42rem;align-items:end;height:19vh;margin:1rem 0}
@@ -98,6 +105,8 @@ p {color:var(--muted);margin:.55rem 0 1rem;white-space:pre-line;overflow-wrap:an
   :root {font-size:2.18vw}
   .grid {grid-template-columns:repeat(3,minmax(0,1fr))}
   header {gap:1rem}
+  nav {gap:.15rem;font-size:.9rem}
+  nav button {padding:.53rem .45rem}
   footer {font-size:.7rem}
   .field {width:85vw;height:47vw}
 }
