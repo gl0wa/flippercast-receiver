@@ -3,25 +3,16 @@ package org.flippercast.tv;
 import android.media.MediaDataSource;
 import android.net.Network;
 import java.io.*;
-import java.net.*;
 import java.util.Map;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import static java.nio.charset.StandardCharsets.US_ASCII;
 
 /** Range requests on the confirmed LAN only. Never hand a URL to a system player. */
 final class EspSource extends MediaDataSource {
-    private final Network network;
-    private final Bridge.Stream stream;
-    private volatile Socket socket;
-    private InputStream input;
-    private volatile boolean closed;
-    private long position;
-    private long size = -1;
+    private final EspReader reader;
 
     EspSource(Network network, Bridge.Stream stream) {
-        this.network = network;
-        this.stream = stream;
+        reader = new EspReader(network::bindSocket, stream, 8788);
     }
 
     static long verifyRange(String status, Map<String,String> headers, long offset) throws IOException {
@@ -38,46 +29,12 @@ final class EspSource extends MediaDataSource {
         return length;
     }
 
-    void open(long offset) throws IOException {
-        if (socket != null) socket.close();
-        Socket next = new Socket(Proxy.NO_PROXY);
-        socket = next;
-        try {
-            if (closed) throw new IOException("Stopped");
-            network.bindSocket(next);
-            next.connect(new InetSocketAddress(stream.peer(), 8788), 3500);
-            next.setSoTimeout(12000);
-            next.getOutputStream().write(("GET " + stream.path() + " HTTP/1.1\r\nHost: " +
-                    stream.peer().getHostAddress() + ":8788\r\nRange: bytes=" + offset +
-                    "-\r\nConnection: close\r\n\r\n").getBytes(US_ASCII));
-            InputStream response = new BufferedInputStream(next.getInputStream(), 32768);
-            long length = verifyRange(LanServer.line(response), LanServer.readHeaders(response), offset);
-            if (size != -1 && length != size) throw new IOException("Length changed");
-            size = length;
-            input = response;
-            position = offset;
-        } catch (IllegalArgumentException malformed) {
-            next.close();
-            throw new IOException("Invalid response");
-        } catch (IOException e) {
-            next.close();
-            throw e;
-        }
+    void open(long offset) throws IOException { reader.open(offset); }
+
+    @Override public int readAt(long offset, byte[] bytes, int start, int count) throws IOException {
+        return reader.readAt(offset, bytes, start, count);
     }
 
-    @Override public synchronized int readAt(long offset, byte[] bytes, int start, int count) throws IOException {
-        if (closed || offset < 0 || offset >= size) return -1;
-        if (offset != position) open(offset);
-        int n = input.read(bytes, start, (int) Math.min(count, size - position));
-        if (n < 0) throw new EOFException();
-        position += n;
-        return n;
-    }
-
-    @Override public long getSize() { return size; }
-    @Override public void close() throws IOException {
-        closed = true;
-        Socket connection = socket;
-        if (connection != null) connection.close();
-    }
+    @Override public long getSize() { return reader.size(); }
+    @Override public void close() throws IOException { reader.close(); }
 }
