@@ -62,7 +62,9 @@ final class LanServer implements Closeable {
         try { socket.close(); } catch (IOException ignored) {}
     }
 
-    @Override public void close() {
+    @Override public synchronized void close() {
+        // Closing the listener also wakes accept(), which calls close() again.
+        if (listener.isClosed()) return;
         try { listener.close(); } catch (IOException ignored) {}
         workers.shutdownNow();
         for (Socket socket : clients) disconnect(socket);
