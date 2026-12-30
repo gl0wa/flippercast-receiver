@@ -493,6 +493,10 @@
       if (data.raw !== undefined && typeof data.raw !== 'string') throw Error('Expected UTF-8 text.');
       switch (data.type) {
         case 'input': return input(data.key,data.player);
+        case 'padFocus':
+          // Check the current screen here so delayed state replies cannot move P1 for P2.
+          if (screen !== 'game' && ['up','down','left','right'].includes(data.key)) input(data.key);
+          return;
         case 'catalog': return review(data.raw !== undefined ? sdk.parse('catalog',bytes(data.raw)) : parse('catalog',data.catalog));
         case 'package': return incoming(data.raw !== undefined ? data.raw : JSON.stringify(data.package));
         case 'capabilities': {

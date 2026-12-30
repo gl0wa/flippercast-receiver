@@ -59,7 +59,9 @@ export class Channel {
               : 'up'
             : null
       const press = live ? mask & ~this.buttons : 0
-      const key = press & 1 ? 'ok' : press & 2 ? 'back' : dir !== this.direction ? dir : null
+      const key = press & 1 ? 'ok' : press & 2 ? 'back' : null
+      // Only menus need a direction edge. In games the numbered pad sample owns movement.
+      if (!key && dir && dir !== this.direction) this.deliver({ v: 1, type: 'padFocus', key: dir })
       this.buttons = live ? mask : 0
       this.direction = dir
       if (key) this.deliver({ v: 1, type: 'input', key })
