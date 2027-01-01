@@ -116,18 +116,19 @@ script.onload = () => {
         playing: player.getPlayerState() === 'PLAYING',
       })
   }, 1000)
-  for (const key of ['PLAY', 'PAUSE', 'QUEUE_NEXT', 'QUEUE_PREV']) {
-    const type = caf.messages.MessageType[key]
-    if (type)
-      player.setMessageInterceptor(type, () => {
-        deliver({
-          v: 1,
-          type: 'input',
-          key: { QUEUE_NEXT: 'next', QUEUE_PREV: 'previous' }[key] || key.toLowerCase(),
-        })
-        return null
-      })
+  // CAF exposes QUEUE_NEXT/PREV constants, but registering interceptors for
+  // those names throws before start(). Queue skips arrive as QUEUE_UPDATE.
+  for (const key of ['PLAY', 'PAUSE']) {
+    player.setMessageInterceptor(caf.messages.MessageType[key], () => {
+      deliver({ v: 1, type: 'input', key: key.toLowerCase() })
+      return null
+    })
   }
+  player.setMessageInterceptor(caf.messages.MessageType.QUEUE_UPDATE, (request) => {
+    if (request.jump !== 1 && request.jump !== -1) return request
+    deliver({ v: 1, type: 'input', key: request.jump === 1 ? 'next' : 'previous' })
+    return null
+  })
   const options = new caf.CastReceiverOptions()
   options.disableIdleTimeout = false
   receiver.start(options)
