@@ -196,3 +196,79 @@ test('every visible control can be reached with four directions',async t => {
   });
   assert.deepEqual(unreachable,[]);
 });
+
+test('Down pages in the same column, Queue preserves the browse page and removal keeps focus',async t => {
+  const {input,id,list,last,body,click} = await player(t);
+  await input('ok');
+  await list(0,first,true);
+  await input('right ok down down down down');
+  assert.equal((await last()).page,1);
+  await list(1,[{id:5,title:'Five'},{id:6,title:'Six'}]);
+  assert.equal(await id(),'b-add0');
+  await input('ok');
+  assert.match(await body(),/Added to queue/);
+  await click('queue');
+  await input('down right down ok');
+  assert.equal(await id(),'b-add0');
+  assert.match(await body(),/Removed from queue/);
+  await input('ok');
+  assert.equal(await id(),'b-queue');
+  await input('back');
+  assert.equal(await id(),'b-all');
+  assert.match(await body(),/Page 2 \/ 2/);
+  assert.match(await body(),/Five/);
+});
+
+test('returning to search remembers the key and delayed playback never interrupts browsing',async t => {
+  const {input,id,list,reply,media,body,send,last} = await player(t);
+  await input('ok');
+  await list(0,first);
+  await input('ok');
+  await reply('waiting');
+  assert.match(await body(),/Approve MP3 sharing/);
+  await input('left right right right right ok right right left');
+  assert.equal(await id(),'b-key-E');
+  await reply('playing');
+  await media();
+  assert.equal(await id(),'b-key-E');
+  assert.equal((await last()).action,'player');
+  await send({type:'player',id:'sd',ended:true});
+  assert.equal((await last()).id,4);
+  await media();
+  assert.equal(await id(),'b-key-E');
+  await input('back');
+  assert.equal(await id(),'b-song0');
+});
+
+test('manual recovery shows the selection prompt on the active screen',async t => {
+  const {input,click,media,reply,send,last,body} = await player(t);
+  await input('ok');
+  await reply('unsupported');
+  await click('manual');
+  await media();
+  await send({type:'player',id:'sd',error:'stream'});
+  await input('play');
+  assert.equal((await last()).command,'list');
+  assert.match(await body(),/Select an MP3 on your Flipper/);
+  assert.doesNotMatch(await body(),/Stream stopped/);
+});
+
+test('slow paging respects new focus and long titles and queries stay on one screen',async t => {
+  const {page,input,id,list,click,body} = await player(t);
+  await input('ok');
+  await list(0,first,true);
+  await input('down down down down left');
+  assert.equal(await id(),'b-earlier');
+  await list(1,[{id:5,title:'W'.repeat(64)}]);
+  assert.equal(await id(),'b-earlier');
+  await click('add0');
+  assert.match(await body(),/Added to queue/);
+  assert.ok(await page.locator('main').evaluate(el => el.scrollWidth <= el.clientWidth+1 && el.scrollHeight <= el.clientHeight+1));
+  await page.clock.fastForward(2500);
+  assert.doesNotMatch(await body(),/Added to queue/);
+  await click('key-W');
+  await input(Array(31).fill('ok').join(' '));
+  assert.ok(await page.locator('.music-query').evaluate(el =>
+    el.scrollLeft > 0 && el.scrollLeft+el.clientWidth >= el.scrollWidth-1));
+  assert.equal(await page.locator('.music-song').count(),1);
+});

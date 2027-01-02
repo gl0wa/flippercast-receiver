@@ -318,7 +318,11 @@ test('S2 guidance keeps sampling in TV remote and hides unavailable board pairin
   await cards.first().click();
   assert.match(await body(),/ESP32-S2 has no Bluetooth/);
   assert.equal(await page.locator('#b-pair,#b-forget').count(),0);
-  await input('back back');
+  assert.doesNotMatch(await body(),/Move a stick/);
+  await input('ok');
+  assert.match(await body(),/Flipper arrows to collect/);
+  assert.doesNotMatch(await body(),/Move to join/);
+  await input('back back back');
   for (const n of [2,3]) {
     await cards.nth(n).click();
     assert.match(await body(),/Press OK on Sample/);
@@ -329,4 +333,66 @@ test('S2 guidance keeps sampling in TV remote and hides unavailable board pairin
   await send({...capabilities,capabilities:{...capabilities.capabilities,board:'esp32-s3'}});
   await cards.first().click();
   assert.equal(await page.locator('#b-pair,#b-forget').count(),2);
+});
+
+test('Flipper arrows reach every app and return to the same visible card from details or tabs',async t => {
+  const {page,send,input,screen,hashes} = await receiver(t);
+  await send(capabilities);
+  await send(receipts(0,[]));
+  const position = () => page.evaluate(() => {
+    const active = document.activeElement;
+    const shelf = document.querySelector('.grid');
+    const card = active.getBoundingClientRect();
+    const pane = shelf.getBoundingClientRect();
+    return {
+      index:[...shelf.children].indexOf(active),
+      visible:card.top >= pane.top + 2 && card.bottom <= pane.bottom - 2,
+      count:document.querySelector('.total').textContent
+    };
+  });
+  const hints = () => page.locator('#hints').innerText();
+  for (const [width,height] of [[1280,720],[1920,1080],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    await page.locator('.card').first().focus();
+    assert.match(await hints(),/Flipper Zero/);
+    for(let i=0;i<hashes.length;i++) {
+      if(i) await input('right');
+      assert.deepEqual(await position(),{index:i,visible:true,count:(i+1)+' / '+hashes.length});
+    }
+    const last = await position();
+    await input('ok');
+    assert.equal(await screen(),'app');
+    assert.match(await hints(),/App details/);
+    await input('back back');
+    assert.deepEqual(await position(),last);
+    await input('back');
+    assert.equal(await page.evaluate(() => document.activeElement.id),'b-discover');
+    await input('down');
+    assert.deepEqual(await position(),last);
+    await input('back ok');
+    assert.deepEqual(await position(),last);
+  }
+});
+
+test('Cast names the next action and only offers available source controls',async t => {
+  const {page,send,input,click,body,screen} = await receiver(t);
+  await send(capabilities);
+  await send(receipts(0,[]));
+  await input('back right ok');
+  assert.equal(await screen(),'installed');
+  assert.match(await body(),/Pin to Flipper/);
+  await input('ok');
+  assert.equal(await screen(),'discover');
+  await click('filter');
+  assert.match(await page.locator('#hints').innerText(),/Next source/);
+  assert.match(await page.locator('#hints').innerText(),/Clear filters/);
+  await input('back');
+  await click('sources');
+  assert.equal(await page.locator('#b-import,#b-add').count(),0);
+  await input('ok');
+  assert.equal(await screen(),'source');
+  assert.equal(await page.locator('#b-refresh').count(),0);
+  await input('back');
+  await click('guide');
+  assert.match(await body(),/Stop session/);
 });

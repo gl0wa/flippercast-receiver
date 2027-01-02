@@ -19,10 +19,21 @@ function openView({manifest,main}, ui) {
     const result = box('result','–');
     const description = count === 1 ? 'One ' + sides + '-sided die' : count + ' dice · ' + sides + ' sides each';
     const recent = text(description);
-    const prompt = text(keyboard ? 'Press Enter or click to roll.' : 'Press OK on your Flipper or TV remote to roll.');
-    const summary = label('');
+    const key = ui.hybrid || window.LocalTV ? 'OK' : 'Enter';
+    const prompt = text('Press ' + key + ' to roll.');
+    const summary = label('Ready');
     result.setAttribute('role','status');
     let rolls = 0;
+    const clear = button('clear','Clear history',() => {
+      history.length = 0;
+      rolls = 0;
+      result.textContent = '–';
+      summary.textContent = 'Cleared';
+      recent.textContent = description;
+      prompt.textContent = 'Press ' + key + ' to roll.';
+      clear.remove();
+      focusOn('roll');
+    });
     const roll = () => {
       const dice = Array.from({length:count}, () => random(sides)+1);
       const total = dice.reduce((a,b) => a+b);
@@ -31,10 +42,12 @@ function openView({manifest,main}, ui) {
       history.length = Math.min(history.length,8);
       summary.textContent = 'Roll ' + (++rolls) + (count > 1 ? ' · ' + dice.join(' + ') : '');
       recent.textContent = 'Recent rolls · newest first    ' + history.join(' · ');
-      prompt.textContent = keyboard ? 'Press Enter or click to roll again.' : 'Press OK to roll again.';
+      prompt.textContent = 'Press ' + key + ' to roll again.';
+      if (!clear.isConnected) backButton.before(clear);
     };
+    const backButton = exit();
     stage.append(box('center',label(count + 'D' + sides),result,summary,recent,
-      row(button('roll',main.label,roll),exit()),prompt));
+      row(button('roll',main.label,roll),backButton),prompt));
     focusOn('roll');
   }
   function signal() {
@@ -45,36 +58,47 @@ function openView({manifest,main}, ui) {
     const trend = box('trend');
     const recent = text('');
     const caption = label('');
-    const requested = {};
-    const guide = text('');
+    const deadlines = {};
+    const guide = box('');
+    guide.setAttribute('role','status');
     const bands = main.bands.length > 1 ? main.bands.map(b => button(b,b === 'wifi' ? '2.4 GHz Wi-Fi' : 'Sub-GHz',() => {
-      band = b; render();
+      band = b; render(); focusOn('scan');
     })) : [];
-    const controls = row(...bands,button('scan','Sample', () => {
-      requested[band] = Date.now();
+    const scan = button('scan','Sample', () => {
+      if (deadlines[band] > Date.now()) return;
+      deadlines[band] = Date.now() + 15000;
       status();
       request('scan',{band});
-    }),exit());
+    });
+    const controls = row(...bands,scan,exit());
     stage.append(box('panel signal',box('spread',caption,current),chart,trend,recent,controls),guide);
     function status() {
       const list = samples[band];
       const last = list[list.length-1];
       const age = last && Math.floor((Date.now() - last.time)/1000);
-      const waiting = requested[band] !== undefined;
-      const expired = waiting && Date.now() - requested[band] >= 15000;
-      current.textContent = !last ? (demo ? 'Ready to sample' : 'Waiting for device') : (age >= 15 ? 'Stale · ' : '') +
+      const remaining = deadlines[band] === undefined ? 0 : Math.ceil((deadlines[band] - Date.now())/1000);
+      const waiting = remaining > 0;
+      const expired = deadlines[band] !== undefined && !waiting;
+      // Keep focus while waiting so OK works immediately after a reply or timeout.
+      scan.setAttribute('aria-disabled',String(waiting));
+      scan.textContent = waiting ? 'Waiting · ' + remaining + ' s' : expired ? 'Retry' : last ? 'Sample again' : 'Sample';
+      const idle = demo || ui.hybrid ? 'Ready to sample' : 'Waiting for device';
+      current.textContent = !last ? (expired ? 'No reply' : waiting ? 'Sample requested' : idle) : (age >= 15 ? 'Stale · ' : '') +
         (last.peak === null ? 'No networks found' : last.peak + ' dBm') + ' · ' + age + 's ago';
       current.className = age >= 15 || expired ? 'warning' : last ? 'good' : '';
-      guide.textContent = demo ? 'Simulated readings · Choose Sample to add a reading. Back clears the chart.' :
-        expired ? 'No reply yet. Check the TV connection on your Flipper, then select Sample again.' :
+      const hint = demo ? 'Simulated readings · Choose Sample to add a reading. Back clears the chart.' :
+        expired ? 'No reply. Check the TV connection on your Flipper, then select Retry.' :
         waiting ? (band === 'wifi' ? 'Sample requested. Waiting for the Wi-Fi board.' :
           'On your Flipper, hold OK in TV remote. Then confirm Sample for one reading.') :
         !last && ui.hybrid ? (band === 'wifi' ? 'Press OK on Sample to scan nearby Wi-Fi channels with your board.' :
           'Press OK on Sample. Your Flipper will ask before taking a reading.') :
         !last ? (band === 'wifi' ? 'On your paired Flipper, choose Wi-Fi survey. A compatible Wi-Fi board is required.' :
           'On your paired Flipper, choose Sub-GHz RSSI and press OK for one reading.') :
-        age >= 15 ? 'This reading is over 15 seconds old. Choose Sample to refresh it.' :
-        'Taller orange bars mean a stronger signal. Back clears the history.';
+        age >= 15 ? 'This reading is at least 15 seconds old. Select Sample again to refresh it.' :
+        last.peak === null ? 'No access points on channels 1–14. Move closer to a router and sample again.' :
+        'Taller orange bars mean a stronger signal. Newest on the right. Back clears the chart.';
+      if (guide.textContent !== hint) guide.textContent = hint;
+      guide.className = expired ? 'warning' : '';
     }
     function bar(value,max,cls) {
       const b = box(cls);
@@ -104,9 +128,11 @@ function openView({manifest,main}, ui) {
       }
       const target = band === 'wifi' ? trend : chart;
       for (const sample of list) target.append(bar(sample.peak === null ? 0 : Math.max(1,sample.peak+140),140,'strength'));
-      recent.textContent = list.length ? 'Recent peaks · ' + list.slice(-4).map(s =>
+      const total = last?.channels.reduce((sum,c) => sum+c[1],0);
+      const count = band === 'wifi' && total ? total + (total === 1 ? ' access point · ' : ' access points · ') : '';
+      recent.textContent = list.length ? count + 'Recent peaks · ' + list.slice(-4).map(s =>
         s.peak === null ? 'None' : s.peak + ' dBm').join('   /   ') :
-        'Select Sample to request a reading. The newest reading appears on the right.';
+        'No readings yet. The newest reading appears on the right.';
     }
     viewApi.receive = data => {
       if (data.type !== 'signal' || !main.bands.includes(data.band)) return;
@@ -118,7 +144,7 @@ function openView({manifest,main}, ui) {
       const readings = channels.filter(c => c[1]).map(c => [c[0],c[1],c[2]]);
       const list = samples[data.band];
       const frequency = !wifi && valid(data.frequency,1,999999999) ? data.frequency : null;
-      delete requested[data.band];
+      delete deadlines[data.band];
       list.push({time:Date.now(),channels:readings,frequency,peak:readings.length ? Math.max(...readings.map(c => c[2])) : null});
       if (list.length > 60) list.shift();
       if (data.band === band) render();
@@ -343,7 +369,10 @@ function openView({manifest,main}, ui) {
       intro.setAttribute('role','status');
       const manual = button('manual','Choose on Flipper',() => {
         if (pending) return;
-        intro.textContent = 'Select an MP3 on your Flipper, then press Play here.';
+        error = '';
+        prompt = 'Select an MP3 on your Flipper, then press Play here.';
+        if (welcome.isConnected) intro.textContent = prompt;
+        else update();
         request('player',{command:'list'});
       });
       const actions = row(source,exit());
@@ -356,6 +385,8 @@ function openView({manifest,main}, ui) {
       const utf8 = new TextEncoder();
       let seq = random(65535), expected, pending, timer;
       let page = 0, more = true, offset = 0, visible = [];
+      let tracksOffset = 0, searchKey = 'key-A', pageTarget, playOrigin;
+      let prompt = '', feedback = '', feedbackTimer;
       let filter = '', queued = false, listError = '', nextAfterPage = false;
       let current, ready = false, playing = false, position = 0, duration = 0, error = '';
       const now = box('name');
@@ -399,6 +430,7 @@ function openView({manifest,main}, ui) {
       function cancel() {
         clearTimeout(timer);
         pending = null;
+        prompt = '';
       }
       function timeout(ms) {
         clearTimeout(timer);
@@ -414,6 +446,7 @@ function openView({manifest,main}, ui) {
       function browse() {
         if (pending) return;
         manual.remove();
+        prompt = '';
         intro.textContent = 'Checking your SD card… Approve sharing on your Flipper if prompted.';
         fetchPage();
       }
@@ -458,7 +491,7 @@ function openView({manifest,main}, ui) {
         if (nextAfterPage) {
           nextAfterPage = false;
           if (!data.items.length) return stop();
-          return change(1);
+          return change(1,false,playOrigin);
         }
         render();
         if (first) focusOn('song0');
@@ -468,13 +501,20 @@ function openView({manifest,main}, ui) {
         stage.replaceChildren(bar,browser,status);
       }
       function show(queueOnly) {
+        if (queued === queueOnly) return;
+        if (queueOnly) tracksOffset = offset;
         queued = queueOnly;
-        offset = 0;
+        offset = queued ? 0 : tracksOffset;
+        feedback = '';
         render();
       }
       function search(value) {
+        if (keypad.contains(document.activeElement)) searchKey = document.activeElement.id.slice(2);
         filter = value.slice(0,32);
-        show(false);
+        queued = false;
+        offset = 0;
+        feedback = '';
+        render();
       }
       function turn(step) {
         if (offset+step < 0 || (step > 0 && offset+step >= matches().length && !hasMore())) return;
@@ -487,6 +527,9 @@ function openView({manifest,main}, ui) {
         if (i >= 0) queue.splice(i,1);
         else if (queue.length < 128) queue.push(t);
         else return notice('Queue full. Remove a track to add another.');
+        feedback = (i >= 0 ? 'Removed from queue' : 'Added to queue')+' · '+t.title;
+        clearTimeout(feedbackTimer);
+        feedbackTimer = setTimeout(() => { feedback = ''; update(); },2200);
         render();
       }
       function render() {
@@ -499,8 +542,12 @@ function openView({manifest,main}, ui) {
           tabs.replaceChildren(all,playlist,...(retrying ? [retry] : [previous,counter,following]));
           if (focused) focusOn(retrying ? 'retry' : queued ? 'queue' : 'all');
         }
-        query.textContent = filter ? 'Search   /   '+filter : 'Search by title';
-        query.classList.toggle('good',!!filter);
+        const queryText = filter ? 'Search   /   '+filter : 'Search by title';
+        if (query.textContent !== queryText) {
+          query.textContent = queryText;
+          query.classList.toggle('good',!!filter);
+          query.scrollLeft = query.scrollWidth;
+        }
         all.setAttribute('aria-pressed',String(!queued));
         playlist.setAttribute('aria-pressed',String(queued));
         playlist.textContent = 'Queue · '+queue.length;
@@ -509,7 +556,8 @@ function openView({manifest,main}, ui) {
         counter.textContent = 'Page '+(offset/4+1)+(hasMore() ? '' : ' / '+Math.max(1,Math.ceil(list.length/4)));
         // Reuse focused rows while the rest of the library arrives.
         visible = list.slice(offset,offset+4);
-        const hadFocus = results.contains(document.activeElement);
+        const focused = document.activeElement;
+        const hadFocus = results.contains(focused);
         if (!visible.length) results.replaceChildren(text(queued ? 'Select + beside a track to build your queue.' :
           listError ? 'Choose Retry to continue browsing.' :
           hasMore() ? 'Searching your SD card…' : 'No matches. Delete a letter or clear your search.'));
@@ -533,7 +581,15 @@ function openView({manifest,main}, ui) {
             add.setAttribute('aria-pressed',String(added));
           }
         }
-        if (hadFocus && !results.contains(document.activeElement)) focusOn(queued ? 'queue' : 'all');
+        if (hadFocus && !results.contains(document.activeElement)) {
+          const column = focused.matches('.music-add') ? 'add' : 'song';
+          focusOn(visible.length ? column+(visible.length-1) : queued ? 'queue' : 'all');
+        }
+        // A slow SD read must not pull the user back from another control.
+        if (pageTarget && (visible.length || document.activeElement !== following)) {
+          if (document.activeElement === following) focusOn(pageTarget);
+          pageTarget = null;
+        }
         update();
       }
       function update() {
@@ -543,11 +599,19 @@ function openView({manifest,main}, ui) {
         progress.max = duration || 1;
         progress.value = position;
         toggle.textContent = playing ? 'Pause' : 'Play';
-        const hint = error || (!queued && listError) || (!library.length ? 'Select another MP3 on your Flipper to change tracks.' :
+        const hint = prompt || error || (!queued && listError) || feedback || (
+          !library.length ? 'Select another MP3 on your Flipper to change tracks.' :
           nextAfterPage ? 'Loading the next track…' :
           pending === 'list' ? 'Reading SD · '+library.length+' tracks found' :
+          queued ? 'Back to tracks  ·  OK to play  ·  − to remove' :
+          filter ? 'Back to clear search  ·  OK to play  ·  + to queue' :
           queue.length ? 'Next and Previous follow your queue. Use − to remove a track.' :
           'OK to play  ·  + to queue  ·  Use the letters to search');
+        const back = queued ? 'Tracks' : filter ? 'Clear search' : '';
+        if (status.dataset.back !== back) {
+          status.dataset.back = back;
+          ui.backHint(back);
+        }
         if (hint !== status.textContent) status.textContent = hint;
         status.classList.toggle('warning',!!(error || (!queued && listError)));
       }
@@ -560,10 +624,12 @@ function openView({manifest,main}, ui) {
         error = '';
         update();
       }
-      function play(t) {
+      function play(t,origin = document.activeElement) {
         if (pending === 'play') return;
         if (ready) request('player',{command:'stop',id:'sd'});
         cancel();
+        playOrigin = origin;
+        feedback = '';
         current = t;
         ready = playing = nextAfterPage = false;
         position = duration = 0;
@@ -573,19 +639,20 @@ function openView({manifest,main}, ui) {
         send('play',{id:t.id});
         render();
       }
-      function change(delta,auto = false) {
+      function change(delta,auto = false,origin = auto ? null : document.activeElement) {
         if (pending === 'play') return;
         const order = queue.length ? queue : library;
         if (!order.length) return auto ? stop() : notice('Choose a track first.');
         const index = order.indexOf(current);
         if (!queue.length && more && index+delta === order.length) {
           nextAfterPage = true;
+          playOrigin = origin;
           fetchPage();
           return update();
         }
         if (auto && index+1 === order.length) return stop();
         const next = index < 0 ? (delta > 0 ? 0 : order.length-1) : (index+delta+order.length)%order.length;
-        play(order[next]);
+        play(order[next],origin);
       }
       function control(command,at) {
         if (pending === 'play') return;
@@ -608,10 +675,16 @@ function openView({manifest,main}, ui) {
         if (data.type === 'music' && pending && data.seq === expected) {
           if (data.status === 'page') return receivePage(data);
           if (data.status === 'waiting') {
-            intro.textContent = 'Approve MP3 sharing on your Flipper. Hold OK to share or press Back to decline.';
+            prompt = 'Approve MP3 sharing on your Flipper. Hold OK to share or press Back to decline.';
+            if (welcome.isConnected) intro.textContent = prompt;
+            else update();
             timeout(60000);
           } else if (data.status === 'playing') {
-            if (pending === 'play') timeout(20000);
+            if (pending === 'play') {
+              prompt = '';
+              update();
+              timeout(20000);
+            }
           } else fail(data.status);
         } else if (data.type === 'tracks' && Array.isArray(data.tracks) && data.tracks[0]?.id === 'sd') {
           const autoplay = pending === 'play';
@@ -628,7 +701,7 @@ function openView({manifest,main}, ui) {
             stage.replaceChildren(bar,row(manual,exit()),status);
             update();
           }
-          focusOn('play');
+          if (!autoplay || document.activeElement === playOrigin) focusOn('play');
         } else if (data.type === 'player' && data.id === 'sd' && ready) {
           if (data.error) {
             stop();
@@ -649,7 +722,15 @@ function openView({manifest,main}, ui) {
         else if (key === 'playpause') toggle.click();
         else if (key === 'play' || key === 'pause') control(key);
         else if (key === 'next' || key === 'previous') change(key === 'next' ? 1 : -1);
-        else if (key === 'left' && document.activeElement.matches('.music-song,#b-all')) focusOn('key-A');
+        else if (key === 'down' && visible.length === 4 && results.lastChild.contains(document.activeElement) &&
+                 following.getAttribute('aria-disabled') === 'false') {
+          if (listError && !queued) focusOn('retry');
+          else {
+            pageTarget = document.activeElement.matches('.music-add') ? 'add0' : 'song0';
+            focusOn('later');
+            turn(4);
+          }
+        } else if (key === 'left' && document.activeElement.matches('.music-song,#b-all')) focusOn(searchKey);
         else if (key === 'left' && keypad.contains(document.activeElement) &&
                  document.activeElement.matches(':nth-child(6n+1)')) focusOn(visible.length ? 'song0' : 'all');
         else if (key === 'right' && keypad.contains(document.activeElement) &&
@@ -658,6 +739,7 @@ function openView({manifest,main}, ui) {
         return true;
       };
       viewApi.close = () => {
+        clearTimeout(feedbackTimer);
         stop();
         cancel();
         view.classList.remove('music');
@@ -666,6 +748,7 @@ function openView({manifest,main}, ui) {
   }
   function controller() {
     const noBoardBLE = ui.hybrid && ui.board === 'esp32-s2';
+    const desktop = !ui.hybrid && !window.LocalTV;
     const slots = Array.from({length:main.players}, (_,i) => ({
       name:'P' + (i+1),path:'',last:0,dir:null,axes:[0,0,0,0],buttons:0,
       status:box('good'),panel:box('slot'),lights:box('lights'),dots:[box('dot'),box('dot')]
@@ -675,7 +758,9 @@ function openView({manifest,main}, ui) {
     const status = text('');
     const actions = row();
     function drawSlot(slot) {
-      slot.status.textContent = slot.path || (slot.last ? 'No recent input' : 'Move a stick to test');
+      const idle = ui.hybrid && slot === slots[0] ? 'Flipper arrows' :
+        noBoardBLE ? 'Board has no Bluetooth' : 'Move a stick to test';
+      slot.status.textContent = slot.path || (slot.last ? 'No recent input' : idle);
       slot.status.className = slot.path ? 'good' : slot.last ? 'warning' : '';
       slot.dots.forEach((dot,i) => {
         dot.style.transform = 'translate(' + slot.axes[2*i]*.16 + '%, ' + slot.axes[2*i+1]*.16 + '%)';
@@ -695,62 +780,69 @@ function openView({manifest,main}, ui) {
       }
       deadline = 0; pending = null;
     }
-    function hub() {
+    function dismiss() {
+      const target = pending || (deadline ? 'pair' : 'game');
+      cancel();
+      hub(target);
+    }
+    function hub(target) {
       if (game) gameMode(false);
       game = null;
       slots.forEach(drawSlot);
-      const help = noBoardBLE ? 'Use the Flipper arrows for P1. The ESP32-S2 has no Bluetooth for a second controller.' :
-        demo ? 'Keyboard demo · Arrow keys for P1 and WASD for P2. Hardware pairing is unavailable here.' :
+      const help = noBoardBLE ? 'Use the Flipper arrows for P1. ESP32-S2 has no Bluetooth for P2.' :
+        desktop ? 'P1 uses the arrow keys. P2 can join with WASD. The lights show gamepad input only.' :
         window.LocalTV ? 'Pair a gamepad in TV settings for P2. Pair P2 here needs a Bluetooth board. ESP32-S2 has no Bluetooth.' :
         'Pair P2 and Forget P2 control a compatible Bluetooth board. Pair TV gamepads in TV settings.';
-      stage.replaceChildren(slotsBox,actions,status,text(help));
+      stage.replaceChildren(slotsBox,actions,status,box('',help));
       actions.replaceChildren();
+      ui.backHint(pending || deadline ? 'Cancel' : '');
       if (pending) {
-        actions.append(button('cancel','Cancel',() => {cancel();hub();}),button('approve','Confirm ' + pending,() => {
+        actions.append(button('cancel','Cancel',dismiss),button('approve',pending === 'pair' ? 'Confirm pairing' : 'Forget P2',() => {
           const action = pending;
           pending = null;
-          if (demo) {
-            lastResponse = 'Hardware pairing is unavailable in this demo. Use WASD for P2.';
-            return hub();
-          }
           if (action === 'pair') deadline = Date.now()+30000;
-          request(action,{player:2});
           lastResponse = 'On your Flipper, open TV remote and hold OK to review the request.';
           hub();
+          request(action,{player:2});
         }));
-      } else if (deadline) actions.append(button('cancel','Cancel pairing',() => {cancel();hub();}));
+      } else if (deadline) actions.append(button('cancel','Cancel pairing',dismiss));
       else {
         if (slots.length >= 2) {
           actions.append(button('game','Play Star Chase',start));
-          if (!noBoardBLE) actions.append(button('pair','Pair P2',() => {pending='pair';hub();}),
+          if (!noBoardBLE && !demo) actions.append(button('pair','Pair P2',() => {pending='pair';hub();}),
             button('forget','Forget P2',() => {pending='forget';hub();}));
         }
         actions.append(exit());
       }
-      showStatus(); focusOn(actions.firstChild.id.slice(2));
+      showStatus(); focusOn(target || actions.firstChild.id.slice(2));
     }
     function showStatus() {
-      status.textContent = noBoardBLE ? 'Select Play Star Chase to start. The lights above show gamepad input only.' :
+      const message = slots.length < 2 ? 'Move a stick or press a button to test your gamepad.' :
         pending ? (pending === 'pair' ? 'Ask your Flipper to pair a second controller?' : 'Ask your Flipper to forget the saved P2 controller?') :
         deadline ? 'Looking for P2 · ' + Math.ceil((deadline-Date.now())/1000) + ' s · Hold OK in TV remote on your Flipper to review.' :
-        lastResponse || (ble ? 'Board Bluetooth · ' + ble : demo ? 'Select Play Star Chase to start a two-player game.' :
-          'These lights show gamepads only. You can play as P1 with the TV remote or your Flipper.');
+        lastResponse || (ble ? 'Board Bluetooth · ' + ble : 'Collect 5 stars to win. Play solo or race a second player.');
+      if (status.textContent !== message) status.textContent = message;
     }
     function start() {
       const field = box('field');
       const scores = box('spread');
-      game = {positions:[18,26],points:[0,0],star:22,field,scores};
+      slots.forEach(slot => { slot.dir = null; });
+      game = {positions:[18,slots[1].path ? 26 : -1],points:[0,0],star:22,field,scores};
       for (let n = 0; n < 45; n++) field.append(box('cell'));
-      const help = !keyboard ? 'P1 · Flipper or TV arrows     P2 · Gamepad     First to 5 stars wins. Back exits.' :
-        'P1 · Arrow keys     P2 · WASD or P2 pad     First to 5 stars wins. Esc exits.';
+      const help = desktop ? 'P1 · Arrow keys     P2 · WASD or gamepad     Collect 5 stars. Esc exits.' :
+        noBoardBLE ? 'Use the Flipper arrows to collect 5 stars. Back returns to Controller Hub.' :
+        'P1 · Flipper or TV arrows     P2 · Gamepad     Collect 5 stars. Back exits.';
       stage.replaceChildren(scores,field,text(help));
       drawGame(); gameMode(true);
     }
     function drawGame() {
       const {positions,points,field,scores,star} = game;
       const winner = points.indexOf(5);
-      const headline = winner < 0 ? 'Star Chase' : 'P' + (winner+1) + ' wins · ' + (keyboard ? 'Enter' : 'OK') + ' to replay';
-      scores.replaceChildren(label('P1   ' + points[0] + ' / 5'),box('name',headline),label('P2   ' + points[1] + ' / 5'));
+      const solo = positions[1] < 0;
+      const headline = winner < 0 ? (solo ? 'Star Chase · Solo' : 'Star Chase') :
+        'P' + (winner+1) + ' wins · ' + (desktop ? 'Enter' : 'OK') + ' to replay';
+      scores.replaceChildren(label('P1   ' + points[0] + ' / 5'),box('name',headline),
+        label(solo ? (winner < 0 && !noBoardBLE ? 'P2 · Move to join' : '') : 'P2   ' + points[1] + ' / 5'));
       [...field.children].forEach((cell,n) => {
         const p = positions.indexOf(n);
         cell.className = 'cell ' + (p >= 0 ? 'p' + p : '');
@@ -759,8 +851,15 @@ function openView({manifest,main}, ui) {
     }
     function step(i,dir) {
       if (i > 1 || game.points.includes(5)) return;
+      const delta = {left:-1,right:1,up:-9,down:9}[dir];
+      if (!delta) return;
+      if (game.positions[i] < 0) {
+        // A late join must leave the current player and star visible.
+        game.positions[i] = [26,17,35].find(n => n !== game.star && n !== game.positions[0]);
+        drawGame();
+      }
       const pos = game.positions[i];
-      const next = pos + ({left:-1,right:1,up:-9,down:9}[dir] || 0);
+      const next = pos + delta;
       if (next < 0 || next >= 45 || game.positions.includes(next) ||
         (dir === 'left' && pos%9 === 0) || (dir === 'right' && pos%9 === 8)) return;
       game.positions[i] = next;
@@ -790,7 +889,11 @@ function openView({manifest,main}, ui) {
       if (data.type === 'status' && typeof data.ble === 'string') {
         ble = data.ble.slice(0,40); lastResponse = '';
         if (deadline && ['failed','unavailable','connected'].includes(ble)) {
-          deadline = 0; hub();
+          deadline = 0;
+          lastResponse = ble === 'connected' ? 'P2 connected. Select Play Star Chase to start.' :
+            ble === 'failed' ? 'Pairing failed. Put the controller in pairing mode and select Pair P2 again.' :
+            'Bluetooth unavailable. Check your board or play solo.';
+          hub(ble === 'connected' ? 'game' : 'pair');
         }
         showStatus();
       } else if (data.type === 'pad' && Number.isInteger(data.player) && slots[data.player-1]) {
@@ -802,7 +905,7 @@ function openView({manifest,main}, ui) {
       }
     };
     viewApi.input = (key,player) => {
-      if (key === 'back' && (game || pending || deadline)) { cancel();hub();return true; }
+      if (key === 'back' && (game || pending || deadline)) { dismiss();return true; }
       if (!game) return false;
       if (game.points.includes(5) && key === 'ok') start();
       else if (player === 1 || player === 2) step(player-1,key);
@@ -810,7 +913,7 @@ function openView({manifest,main}, ui) {
     };
     const timer = setInterval(() => {
       if (deadline && Date.now() >= deadline) {
-        cancel(); lastResponse = 'No P2 input received. Check the controller and board, then try Pair P2 again.'; hub();
+        cancel(); lastResponse = 'No P2 input received. Check the controller and board, then try Pair P2 again.'; hub('pair');
       }
       if (deadline) showStatus();
       let pads = [];
