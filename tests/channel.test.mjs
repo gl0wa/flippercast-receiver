@@ -62,3 +62,42 @@ test('AtomCast held sticks emit one menu edge and preserve Back', async () => {
   ])
   assert.equal(events.filter(e => e.type === 'pad' && e.player === 2).length, 5)
 })
+
+import {sdRequest} from '../web/channel.mjs'
+test('SD messages are bounded, owner-only and cannot establish a session',async()=>{
+  const {events,put,channel}=setup()
+  const page={seq:1,status:'page',page:0,more:false,items:[{id:1,title:'Łódź 🎧'}]}
+  const hashes=Array(5).fill('a'.repeat(64))
+  const library={status:'page',page:0,more:false,hashes}
+  const media={url:'http://10.1.1.1:8788/media/'+'a'.repeat(32)}
+  await put('music',page)
+  await put('media',media)
+  await put('library',library)
+  assert.equal(channel.owner,undefined)
+  await put('hello')
+  await put('music',page,'B')
+  await put('music',{...page,seq:0})
+  await put('library',{...library,hashes:[...hashes,hashes[0]]})
+  await put('library',{...library,hashes:['X'.repeat(64)]})
+  for(const title of ['','💡'.repeat(17),'a/b','a\\b','"','\u0080','\u202e','\ud800'])
+    await put('music',{...page,items:[{id:1,title}]})
+  await put('music',{...page,items:Array(5).fill(page.items[0])})
+  await put('music',{...page,items:[{...page.items[0],path:'other'}]})
+  await put('music',page)
+  await put('media',media)
+  await put('library',library)
+  channel.disconnect('A')
+  await put('library',library)
+  assert.deepEqual(events.filter(e=>e.type!=='pad').map(e=>e.type),['music','media','library'])
+})
+test('renderer requests allow only opaque selectors and exact fields',()=>{
+  const request = (action,command,fields) => sdRequest({v:1,type:'request',action,command,...fields})
+  assert.ok(request('music','list',{seq:1,page:0}))
+  assert.ok(request('music','play',{seq:65535,id:1}))
+  assert.ok(request('music','close',{seq:2}))
+  assert.ok(request('library','save',{sha256:'f'.repeat(64)}))
+  assert.ok(request('library','list',{page:0}))
+  assert.ok(!request('library','remove',{sha256:'*'}))
+  assert.ok(!request('music','list',{seq:1,page:0,path:'root'}))
+  for (const id of ['1',-1,0,65536,1.2]) assert.ok(!request('music','play',{seq:2,id}))
+})

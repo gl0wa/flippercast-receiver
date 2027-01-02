@@ -53,6 +53,7 @@ h1 {font-size:2.26rem;margin:0;line-height:1.25;letter-spacing:-.045em;overflow-
 .summary p {display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;margin:.35rem 0 0}
 .label,.pill {font-size:.84rem;font-weight:690;color:var(--hot);letter-spacing:.04em}
 .label {text-transform:uppercase;overflow-wrap:anywhere}
+.info .label {text-transform:none}
 .pill {color:#d5dfec;background:#263142;border-radius:.6rem;padding:.5rem .85rem;letter-spacing:0}
 p {color:var(--muted);margin:.55rem 0 1rem;white-space:pre-line;overflow-wrap:anywhere}
 .good {color:var(--mint)}
@@ -121,3 +122,130 @@ p {color:var(--muted);margin:.55rem 0 1rem;white-space:pre-line;overflow-wrap:an
 .cover {display:block;width:100%;height:100%;object-fit:contain;background:#101721;border-radius:inherit}
 .poster button {margin:1rem 0}
 .example {width:100%;height:65vh;object-fit:contain;display:block;margin-top:1.2rem}
+
+/* Keep the primary action and hardware controls readable at sofa distance. */
+footer {gap:1.55rem;font-size:.92rem;white-space:normal}
+.hint {display:flex;align-items:center;gap:.45rem}
+kbd {font:inherit;font-weight:700;color:#f6f7fb;padding:.12rem .45rem;border:1px solid #53667c;border-radius:.34rem;background:#1a2534}
+.help {margin-left:auto;color:var(--mint);text-align:right}
+.game-tag {position:absolute;top:.62rem;left:.62rem;background:#201709e8;border:1px solid #ffe2b755;color:#ffe1a0;
+  border-radius:.42rem;padding:.24rem .46rem;font-size:.75rem;font-weight:700;letter-spacing:.01em}
+.game-tip {color:#ffd69c;margin:.6rem 0}
+.info {margin-top:1.26rem}
+.info .label {font-size:1.03rem;letter-spacing:0}
+.info .pill {color:var(--hot);background:#34271e}
+.copy .source {font-size:.92rem;line-height:1.45}
+.copy .warning:not(:empty) {margin-top:.65rem}
+.decision {max-width:51rem;margin:3vh auto;padding:1.8rem 2rem;border:1px solid #384859}
+.decision h1 {font-size:1.78rem}
+.decision p {line-height:1.6;margin:1.16rem 0}
+.decision-tip {font-size:.96rem;color:var(--mint)}
+.guide-step .name {color:var(--hot);font-size:1.1rem}
+.guide-step p {margin:.3rem 0 0}
+.guide-step + .guide-step {border-top:1px solid #ffffff24;padding-top:.8rem;margin-top:.8rem}
+.guide {margin:.9rem 0}
+@media (max-aspect-ratio: 5/4) {
+  header {flex-wrap:wrap;justify-content:space-between;align-content:center;gap:.5rem}
+  nav {order:3;flex-basis:100%}
+  footer {gap:.6rem;font-size:.76rem}
+  .hint {gap:.25rem;white-space:nowrap}
+}
+
+nav .pair-device:not(:focus) {border:1px solid #6c5947;color:var(--hot);background:#30261f}
+.spread > .label, .provenance .label, .poster .label {text-transform:none}
+@media (min-aspect-ratio: 5/4) {
+  header {gap:2.4vw}
+  nav {gap:.4rem}
+}
+
+/* A fixed summary keeps the current author and description visible in a long list. */
+.shelves {display:grid;grid-template-rows:auto auto minmax(0,1fr) 4.65rem;overflow:hidden;padding-top:0;padding-bottom:.6rem}
+.shelves h1 {font-size:1.75rem}
+.total {font-size:1rem;margin-left:.75rem;letter-spacing:0;color:var(--mint);vertical-align:middle}
+.shelves .categories {margin:.45rem 0 .25rem}
+.shelves .categories button {font-size:.92rem;padding:.49rem .95rem}
+.shelves .grid {position:relative;overflow:auto;scrollbar-width:none;align-content:start;margin:0 -.55rem;padding:.6rem .55rem;
+  grid-auto-rows:calc((100% - 1rem) / 2);row-gap:1rem}
+.shelves .card {display:grid;grid-template-rows:minmax(0,1fr) auto auto}
+.shelves .art {height:100%;aspect-ratio:auto}
+.shelves .card .name {padding:.37rem .65rem .06rem;font-size:.98rem}
+.shelves .meta {padding:0 .65rem .34rem;font-size:.75rem}
+.shelves .info {margin:.15rem 0 0;min-height:0}
+.shelves .summary p {margin-top:.18rem;font-size:.93rem}
+.shelves .game-tag {font-size:.68rem;top:.35rem;left:.35rem}
+.activity {display:flex;flex-direction:column;overflow:hidden;padding-block:.3vh}
+.activity h1 {font-size:1.7rem;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+.activity .label {white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:38vw}
+.activity .stage {flex:1;min-height:0;display:flex;flex-direction:column;align-items:center;margin:.45rem 0}
+.activity-screen {display:block;width:100%;height:auto;max-height:62vh;aspect-ratio:1120/452;object-fit:contain;outline:none;border-radius:1rem}
+.activity .row {display:none;margin:.5rem 0}
+@media (pointer:fine), (hover:hover), (max-aspect-ratio:5/4) {
+  .activity .row {display:flex;gap:.45rem;justify-content:center;flex-wrap:nowrap}
+  .activity .row button {padding:.36rem .9rem}
+  .activity .activity-screen {max-height:54vh}
+}
+@media (max-aspect-ratio:5/4) {
+  .shelves .grid {grid-auto-rows:min(14rem,calc((100% - 1rem) / 2))}
+}
+
+/* Hybrid music stays within one TV screen, including the on-screen keyboard. */
+.music {padding-block:.65vh}
+.music h1 {font-size:1.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music .spread>.label {max-width:34%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music .stage {margin-top:.45rem}
+.music-welcome {display:grid;grid-template-columns:37% 1fr;align-items:center;gap:3rem;padding:2rem;
+  margin-top:3rem;border-radius:1.5rem;background:linear-gradient(112deg,#302237,#202b3a 70%);border:1px solid #ffffff14}
+.music-welcome .name {font-size:2.1rem;letter-spacing:-.04em;margin-top:.4rem}
+.music-welcome p {max-width:31rem;margin:.75rem 0 1.4rem}
+.music-welcome .row {margin:0}
+.music .art {border-radius:1rem;overflow:hidden}
+.music-bar {display:flex;align-items:center;gap:1rem;padding:.65rem 1rem .65rem .65rem;
+  border-radius:1rem;background:linear-gradient(110deg,#35263b 0%,#1d2938 52%,#1b2430)}
+.music-bar .art {width:5rem;border-radius:.65rem}
+.music-bar .copy {flex:1}
+.music-bar .spread {font-size:.87rem;font-weight:650;font-variant-numeric:tabular-nums}
+.music-bar .progress {height:.45rem;margin:.45rem 0 0}
+.music-bar .row {margin:0;gap:.65rem;flex-wrap:nowrap}
+.music-bar button {padding:.72rem .8rem;font-size:.95rem}
+.music #b-play {min-width:5rem}
+.music #b-play:not(:focus) {background:var(--mint);color:#11202c}
+.music-browser {display:grid;grid-template-columns:31.5% minmax(0,1fr);gap:1.65rem;margin:.8rem 0 .45rem}
+.music-search,.music-list {min-width:0;display:grid;grid-template-rows:2.4rem 1fr;gap:.7rem}
+.music-query,.music-tabs {display:flex;align-items:center;gap:.65rem}
+.music-query {border-bottom:1px solid #617088;white-space:pre;display:block;line-height:2.25rem;
+  font-weight:650;overflow:hidden;text-overflow:ellipsis}
+.music-keys {display:grid;grid-template-columns:repeat(6,1fr);gap:.56rem}
+.music-keys button {padding:0;height:1.74rem;border-radius:.45rem}
+.music-keys button:not(:focus):not(:hover),.music-tabs button:not(:focus):not(:hover) {background:#202c3b}
+.music-keys button:nth-last-child(-n+2) {grid-column:span 3;font-size:.94rem}
+.music-tabs button {padding:.45rem .95rem;height:100%}
+.music-tabs button[aria-pressed=true]:not(:focus) {background:#deebf6;color:#111d2a}
+.music-tabs button[aria-disabled=true]:not(:focus) {color:#9aa8bb}
+.music #b-earlier {margin-left:auto}
+.music #b-earlier,.music #b-later {font-size:1.6rem;line-height:1;padding:0;width:2.7rem}
+.music-count,.music-number,.music-time {color:var(--muted);font-variant-numeric:tabular-nums}
+.music-count {font-size:.94rem;min-width:5rem;text-align:center}
+.music-results {display:grid;grid-auto-rows:3.34rem;gap:.72rem;grid-template-columns:minmax(0,1fr)}
+.music-entry,.music-song {display:flex;align-items:center;gap:.7rem}
+.music-entry {min-width:0}
+.music-song {flex:1;min-width:0;text-align:left;padding:.6rem 1rem}
+.music-song:not(:focus):not(:hover) {background:#1b2635}
+.music-song .name {font-size:1.15rem;letter-spacing:-.015em;font-weight:640}
+.music-song[aria-current=true]:not(:focus),.music-song[aria-current=true]:not(:focus) .music-number {color:var(--mint)}
+.music-number {width:2.1rem;flex-shrink:0;font-size:.95rem}
+.music-song:focus .music-number {color:inherit}
+.music-add {width:3.34rem;height:100%;padding:0;font-size:1.5rem;font-weight:500}
+.music-add[aria-pressed=true]:not(:focus) {color:var(--mint);background:#193a3c}
+.music-status {color:var(--muted);font-size:.91rem}
+.music-status.warning {color:#ffc479}
+@media (max-aspect-ratio:5/4) {
+  .music-welcome {grid-template-columns:32% 1fr;padding:1rem;gap:1.5rem}
+  .music-welcome .name {font-size:1.65rem}
+  .music-bar {flex-wrap:wrap}
+  .music-bar .row {flex:1;justify-content:center}
+  .music-browser {grid-template-columns:35% minmax(0,1fr);gap:1rem}
+  .music-tabs {gap:.4rem}
+  .music-tabs button {font-size:.85rem;padding-inline:.5rem}
+  .music #b-earlier,.music #b-later {width:2rem}
+  .music-count {font-size:.8rem;min-width:3rem}
+}

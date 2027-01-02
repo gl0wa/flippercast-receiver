@@ -26,7 +26,10 @@ function illustration(main, manifest) {
   art.className = 'art';
   art.style.backgroundColor = manifest.artwork.color;
   const type = main?.type === 'signal' ? main.bands[0] : main?.type;
-  if (type) {
+  if (type === 'workshop' && Object.hasOwn(workshopArt,main.activity)) {
+    // All fragments are bundled with the receiver. The package supplies no markup.
+    art.innerHTML = '<svg viewBox="0 0 240 186" aria-hidden="true">' + workshopArt[main.activity].svg + '</svg>';
+  } else if (type) {
     art.innerHTML = `<svg viewBox="0 0 240 186" aria-hidden="true">${shape[type]}</svg>`;
   } else {
     art.textContent = manifest.artwork.glyph;

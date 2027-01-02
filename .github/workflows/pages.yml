@@ -26,7 +26,7 @@ jobs:
             npx --no-install playwright install --with-deps --only-shell chromium
           fi
       - name: Test TV, phone, Studio and protocol
-        run: node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
+        run: node --test tests/*.test.mjs web/tv/*.test.mjs workshop/*.test.mjs web/phone/phone.test.mjs
       - run: |
           mkdir -p public/studio
           node web/phone/standalone.mjs public/studio/index.html

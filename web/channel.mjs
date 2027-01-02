@@ -2,6 +2,42 @@ export const ns = 'urn:x-cast:org.flippercast.v1'
 export const atom = 'urn:x-cast:org.atomcast.controller'
 const keys = new Set('up down left right ok back play pause playpause next previous'.split(' '))
 const encoder = new TextEncoder()
+const uint16 = n => Number.isInteger(n) && n >= 0 && n <= 65535
+const token = n => uint16(n) && n !== 0
+const hash = h => typeof h === 'string' && /^[a-f0-9]{64}$/.test(h)
+const bounded = data => encoder.encode(JSON.stringify(data)).length <= 500
+
+// Match the bridge's UART limits. No file paths or URLs in requests.
+export function sdRequest(data) {
+  if (data?.v !== 1 || data.type !== 'request' || !bounded(data)) return false
+  const size = Object.keys(data).length
+  const list = data.command === 'list' && uint16(data.page)
+  if (data.action === 'library')
+    return size === 5 && (list || (['save','remove'].includes(data.command) && hash(data.sha256)))
+  if (data.action !== 'music' || !token(data.seq)) return false
+  if (data.command === 'close') return size === 5
+  return size === 6 && (list || (data.command === 'play' && token(data.id)))
+}
+
+function track(item) {
+  return item != null && Object.keys(item).length === 2 && token(item.id) &&
+    typeof item.title === 'string' && item.title.length > 0 && encoder.encode(item.title).length <= 64 &&
+    !/["\\/\x00-\x1f\x7f-\x9f\u061c\u200e\u200f\u2028-\u202e\u2066-\u206f\ud800-\udfff]/u.test(item.title)
+}
+function sdReply(data) {
+  if (!bounded(data)) return false
+  const size = Object.keys(data).length
+  const page = data.status === 'page'
+  if (page && (!uint16(data.page) || typeof data.more !== 'boolean')) return false
+  if (data.type === 'library') {
+    if (!page) return size === 4 && ['saved','removed','error'].includes(data.status) && hash(data.sha256)
+    return size === 6 && Array.isArray(data.hashes) && data.hashes.length <= 5 && data.hashes.every(hash)
+  }
+  if (!token(data.seq)) return false
+  if (!page) return size === 4 && ['waiting','denied','busy','missing','error','playing','closed','unsupported'].includes(data.status)
+  return size === 7 && Array.isArray(data.items) && data.items.length <= 4 && data.items.every(track)
+}
+
 export class Channel {
   constructor(deliver, reply, clock = Date.now) {
     Object.assign(this, { deliver, reply, clock })
@@ -69,6 +105,12 @@ export class Channel {
     }
     if (namespace !== ns || data.v !== 1) return
     const t = data.type
+    // Replies and stream capabilities cannot establish a new session.
+    if (t === 'music' || t === 'library') {
+      if (this.owner === id && this.namespace === ns && sdReply(data)) this.deliver(data)
+      return
+    }
+    if (t === 'media' && (this.owner !== id || this.namespace !== ns || !mediaURL(data.url))) return
     if (t === 'input' && !keys.has(data.key)) return
     if (
       ![
