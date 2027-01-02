@@ -119,7 +119,7 @@ test('[app:io.github.gl0wa.player] SD MP3 Player browses, plays the selected ID,
   await expectRequest('player',{command:'pause',id:'sd'});
   await send({...progress,playing:false});
   assert.equal(await page.locator('#b-play').innerText(),'Play');
-  await input('right ok');
+  await input('up up up right ok');
   await expectRequest('player',{command:'seek',id:'sd',position:33});
   await send({...progress,playing:false,position:33});
   assert.equal(await page.locator('progress').evaluate(p => p.value),33);

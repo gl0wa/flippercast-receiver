@@ -33,7 +33,7 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     stop() { stopped++ },
     addEventListener() {},
     setMessageInterceptor(type, handler) {
-      if (!['PLAY', 'PAUSE', 'QUEUE_UPDATE', 'LOAD'].includes(type)) {
+      if (!['PLAY', 'PAUSE', 'SEEK', 'QUEUE_UPDATE', 'LOAD'].includes(type)) {
         throw Error('Unknown message type - ' + type)
       }
       handlers.set(type, handler)
@@ -46,7 +46,7 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     getPlayerManager: () => player,
     start(options) { assert.equal(options.mediaElement,audio); starts++ },
   }
-  const types = ['PLAY', 'PAUSE', 'LOAD', 'QUEUE_NEXT', 'QUEUE_PREV', 'QUEUE_UPDATE']
+  const types = ['PLAY', 'PAUSE', 'SEEK', 'LOAD', 'QUEUE_NEXT', 'QUEUE_PREV', 'QUEUE_UPDATE']
   const globals = {
     location: { origin },
     document: {

@@ -991,14 +991,21 @@
     Backspace:'back',BrowserBack:'back',GoBack:'back',Escape:'back',Back:'back',
     MediaPlay:'play',MediaPause:'pause',MediaPlayPause:'playpause',MediaTrackNext:'next',MediaTrackPrevious:'previous'};
   const codes = {4:'back',8:'back',13:'ok',19:'up',20:'down',21:'left',22:'right',23:'ok',27:'back',37:'left',38:'up',39:'right',40:'down',166:'back'};
-  addEventListener('keydown', e => {
+  function handleKey(e) {
     if (e.altKey || e.ctrlKey || e.metaKey) return;
     const second = {w:'up',s:'down',a:'left',d:'right',f:'ok'}[e.key];
     const key = second || remote[e.key] || remote[e.code] || ((!e.key || e.key === 'Unidentified') && codes[e.keyCode]);
     if (!key) return;
     e.preventDefault();
-    if (!e.repeat || ['left','right','up','down'].includes(key)) input(key,second ? 2 : 1);
-  });
+    if (['play','pause','playpause'].includes(key) && !e.repeat && running?.mediaRemote?.('select')) return;
+    const arrow = ['left','right','up','down'].includes(key);
+    if (!e.repeat || arrow) input(key,second ? 2 : 1);
+    // Mixed remotes can send real arrows but a media command for the centre.
+    if (!second && arrow) running?.mediaRemote?.('highlight');
+  }
+  addEventListener('keydown',handleKey);
+  // A Cast device can focus the host page instead of the embedded TV.
+  if (hybrid && window.frameElement) parent.addEventListener('keydown',handleKey);
   function receive(data) {
     if (data?.v !== 1) return;
     return guard(async () => {
@@ -1059,7 +1066,7 @@
     addEventListener('message', e => {
       if (e.source === parent && e.origin === location.origin) receive(e.data);
     });
-    window.FlipperCastTV = Object.freeze({receive,state});
+    window.FlipperCastTV = Object.freeze({receive,state,mediaRemote:key => running?.mediaRemote?.(key)});
     post('ready');
     home();
     if (memoryOnly) notice(hybrid ? 'TV storage unavailable or damaged. Imported apps last for this session only.' :

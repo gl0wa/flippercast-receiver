@@ -382,7 +382,8 @@ function openView({manifest,main}, ui) {
       const utf8 = new TextEncoder();
       let seq = random(65535), expected, pending, timer;
       let page = 0, more = true, offset = 0, visible = [];
-      let tracksOffset = 0, searchKey = 'key-A', pageTarget, playOrigin;
+      let tracksOffset = 0, searchKey = 'key-A', pageTarget;
+      let remoteTarget, remoteTimer;
       let prompt = '', feedback = '', feedbackTimer;
       let filter = '', queued = false, listError = '', nextAfterPage = false;
       let current, ready = false, playing = false, position = 0, duration = 0, error = '';
@@ -392,13 +393,15 @@ function openView({manifest,main}, ui) {
       progress.setAttribute('aria-label','Track position');
       const time = box('music-time');
       const toggle = button('play','Play',() => control(playing ? 'pause' : 'play'));
-      const controls = row(button('prev','Previous',() => change(-1)),button('less','−10 s',() => seek(-10)),
-        toggle,button('more','+10 s',() => seek(10)),button('next','Next',() => change(1)),
-        button('stop','Stop',stop));
+      const prevTrack = button('prev','Previous',() => change(-1));
+      const nextTrack = button('next','Next',() => change(1));
+      const rewind = button('less','−10 s',() => seek(-10));
+      const forward = button('more','+10 s',() => seek(10));
+      const halt = button('stop','Stop',stop);
+      const controls = row(prevTrack,rewind,toggle,forward,nextTrack,halt);
       const bar = box('music-bar',box('copy',box('spread',state,time),now,progress),controls);
       const keys = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789';
-      const query = box('music-query');
-      query.setAttribute('role','status');
+      const query = button('search','Search by title',() => focusOn(searchKey),'music-query');
       const keypad = box('music-keys',...Array.from(keys,k => button('key-'+k,k,() => search(filter+k))),
         button('delete','Delete',() => search(filter.slice(0,-1))),button('clear','Clear',() => search('')));
       const results = box('music-results');
@@ -488,7 +491,7 @@ function openView({manifest,main}, ui) {
         if (nextAfterPage) {
           nextAfterPage = false;
           if (!data.items.length) return stop();
-          return change(1,false,playOrigin);
+          return change(1);
         }
         render();
         if (first) focusOn('song0');
@@ -563,7 +566,10 @@ function openView({manifest,main}, ui) {
           while (results.childElementCount > visible.length) results.lastChild.remove();
           for (const [i,t] of visible.entries()) {
             if (!results.children[i]) {
-              const song = button('song'+i,box('name'),() => play(visible[i]),'music-song');
+              const song = button('song'+i,box('name'),() => {
+                if (ready && visible[i] === current) toggle.click();
+                else play(visible[i]);
+              },'music-song');
               song.prepend(box('music-number'));
               results.append(box('music-entry',song,button('add'+i,'',() => enqueue(visible[i]),'music-add')));
             }
@@ -571,7 +577,6 @@ function openView({manifest,main}, ui) {
             song.firstChild.textContent = t === current ? '♪' : String(offset+i+1).padStart(2,'0');
             song.lastChild.textContent = t.title;
             song.setAttribute('aria-current',String(t === current));
-            song.setAttribute('aria-label','Play '+t.title);
             const added = queue.includes(t);
             add.textContent = added ? '−' : '+';
             add.setAttribute('aria-label',(added ? 'Remove from queue · ' : 'Add to queue · ')+t.title);
@@ -596,10 +601,18 @@ function openView({manifest,main}, ui) {
         progress.max = duration || 1;
         progress.value = position;
         toggle.textContent = playing ? 'Pause' : 'Play';
-        const hint = prompt || error || (!queued && listError) || feedback || (
+        for (const [i,t] of visible.entries()) {
+          const song = results.children[i].firstChild;
+          const action = ready && t === current ? (playing ? 'Pause' : 'Resume') : 'Play';
+          song.setAttribute('aria-label',action+' '+t.title);
+        }
+        const hint = prompt || error || (!queued && listError) || (remoteTarget ?
+          'TV remote   ← → Move   ·   OK  '+(remoteTarget.getAttribute('aria-label') || remoteTarget.textContent) :
+          feedback) || (
           !library.length ? 'Select another MP3 on your Flipper to change tracks.' :
           nextAfterPage ? 'Loading the next track…' :
           pending === 'list' ? 'Reading SD · '+library.length+' tracks found' :
+          ready ? 'Flipper ↑ ↓ Tracks   ·   TV remote ← → Browse   ·   OK Play selection or pause' :
           queued ? 'Back to tracks  ·  OK to play  ·  − to remove' :
           filter ? 'Back to clear search  ·  OK to play  ·  + to queue' :
           queue.length ? 'Next and Previous follow your queue. Use − to remove a track.' :
@@ -610,9 +623,59 @@ function openView({manifest,main}, ui) {
           ui.backHint(back);
         }
         if (hint !== status.textContent) status.textContent = hint;
+        status.classList.toggle('choosing',!!remoteTarget);
         status.classList.toggle('warning',!!(error || (!queued && listError)));
       }
+      // Some TV remotes only send seek steps and play/pause during playback.
+      // Keep the letters in a separate loop so changing tracks takes one step.
+      function clearRemote() {
+        clearTimeout(remoteTimer);
+        remoteTarget = null;
+      }
+      function cancelRemote() {
+        if (!remoteTarget) return;
+        clearRemote();
+        update();
+      }
+      stage.addEventListener('click',cancelRemote,true);
+      viewApi.mediaRemote = key => {
+        if (!ready || !library.length) return false;
+        if (key === 'hasQueue') return true;
+        const focused = document.activeElement;
+        if (key === 'select') {
+          if (!remoteTarget || remoteTarget !== focused || !stage.contains(focused)) {
+            cancelRemote();
+            return false;
+          }
+          focused.click();
+          if (focused === query) highlight(document.activeElement);
+          return true;
+        }
+        if (key === 'highlight' && stage.contains(focused) && focused.matches('button')) {
+          highlight(focused);
+          return true;
+        }
+        if (key !== 'left' && key !== 'right') return false;
+        const buttons = keypad.contains(focused)
+          ? [query,...keypad.children]
+          : [prevTrack,previous,...results.querySelectorAll('.music-song'),following,nextTrack,forward,toggle,rewind,halt,
+              all,playlist,retry,...results.querySelectorAll('.music-add'),query];
+        const order = buttons.filter(b => b.isConnected && b.getAttribute('aria-disabled') !== 'true');
+        const index = order.indexOf(focused);
+        const delta = key === 'right' ? 1 : -1;
+        const target = order[index < 0 ? 0 : (index+delta+order.length)%order.length];
+        target.focus({preventScroll:true});
+        highlight(target);
+        return true;
+      };
+      function highlight(target) {
+        clearRemote();
+        remoteTarget = target;
+        remoteTimer = setTimeout(cancelRemote,8000);
+        update();
+      }
       function stop() {
+        clearRemote();
         if (ready) request('player',{command:'stop',id:'sd'});
         if (ready || pending === 'play') send('close');
         if (pending === 'play') cancel();
@@ -621,11 +684,11 @@ function openView({manifest,main}, ui) {
         error = '';
         update();
       }
-      function play(t,origin = document.activeElement) {
+      function play(t) {
         if (pending === 'play') return;
         if (ready) request('player',{command:'stop',id:'sd'});
         cancel();
-        playOrigin = origin;
+        clearRemote();
         feedback = '';
         current = t;
         ready = playing = nextAfterPage = false;
@@ -636,20 +699,21 @@ function openView({manifest,main}, ui) {
         send('play',{id:t.id});
         render();
       }
-      function change(delta,auto = false,origin = auto ? null : document.activeElement) {
+      function change(delta,auto = false) {
         if (pending === 'play') return;
         const order = queue.length ? queue : library;
         if (!order.length) return auto ? stop() : notice('Choose a track first.');
         const index = order.indexOf(current);
         if (!queue.length && more && index+delta === order.length) {
           nextAfterPage = true;
-          playOrigin = origin;
           fetchPage();
           return update();
         }
         if (auto && index+1 === order.length) return stop();
         const next = index < 0 ? (delta > 0 ? 0 : order.length-1) : (index+delta+order.length)%order.length;
-        play(order[next],origin);
+        const follow = document.activeElement === results.querySelector('[aria-current=true]');
+        play(order[next]);
+        if (follow && visible.includes(current)) focusOn('song'+visible.indexOf(current));
       }
       function control(command,at) {
         if (pending === 'play') return;
@@ -698,7 +762,7 @@ function openView({manifest,main}, ui) {
             stage.replaceChildren(bar,row(manual,exit()),status);
             update();
           }
-          if (!autoplay || document.activeElement === playOrigin) focusOn('play');
+          if (!autoplay) focusOn('play');
         } else if (data.type === 'player' && data.id === 'sd' && ready) {
           if (data.error) {
             stop();
@@ -714,12 +778,18 @@ function openView({manifest,main}, ui) {
       };
       viewApi.input = (key,player) => {
         if (player === 2) return false;
+        cancelRemote();
         if (key === 'back' && queued) { show(false); focusOn('all'); }
         else if (key === 'back' && filter) { search(''); focusOn('song0'); }
         else if (key === 'playpause') toggle.click();
         else if (key === 'play' || key === 'pause') control(key);
         else if (key === 'next' || key === 'previous') change(key === 'next' ? 1 : -1);
-        else if (key === 'down' && visible.length === 4 && results.lastChild.contains(document.activeElement) &&
+        else if ((key === 'up' || key === 'down') && controls.contains(document.activeElement) && library.length) {
+          focusOn(visible.length ? 'song'+Math.max(0,visible.indexOf(current)) : queued ? 'queue' : 'all');
+        } else if (key === 'up' && tabs.contains(document.activeElement)) focusOn('play');
+        else if (key === 'up' && results.firstElementChild?.contains(document.activeElement)) {
+          focusOn(queued ? 'queue' : 'all');
+        } else if (key === 'down' && visible.length === 4 && results.lastChild.contains(document.activeElement) &&
                  following.getAttribute('aria-disabled') === 'false') {
           if (listError && !queued) focusOn('retry');
           else {
