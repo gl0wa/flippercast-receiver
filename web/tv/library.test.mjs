@@ -359,6 +359,22 @@ test('Flipper arrows reach every app and return to the same visible card from de
       if(i) await input('right');
       assert.deepEqual(await position(),{index:i,visible:true,count:(i+1)+' / '+hashes.length});
     }
+    // Older Chromecast grid scrollers end at the last card, before bottom padding.
+    // Reproduce that edge and ensure the painted ring stays within the card.
+    const insetRing = await page.evaluate(() => {
+      const card = document.activeElement;
+      const shelf = card.closest('.grid');
+      shelf.style.paddingBottom = '0';
+      shelf.scrollTop = shelf.scrollHeight;
+      const edge = card.getBoundingClientRect().bottom;
+      const bottom = shelf.getBoundingClientRect().bottom;
+      const ring = getComputedStyle(card, '::after');
+      const complete = Math.abs(edge-bottom) < 1 && ring.bottom === '0px' &&
+        ring.borderBottomStyle === 'solid' && parseFloat(ring.borderBottomWidth) >= 3;
+      shelf.style.paddingBottom = '';
+      return complete;
+    });
+    assert.ok(insetRing, 'focus must be visible even at a flush scroll boundary');
     const last = await position();
     await input('ok');
     assert.equal(await screen(),'app');
