@@ -12,6 +12,7 @@ function expect(labels, ...values) {
 test('display cycles both ways, including both clipping scales and an unobstructed view', () => {
   const app = open('living','display');
   expect(app.draw(), 'Shadow detail','0','2','48');
+  assert.match(app.draw().join(' '), /OK +Hide \/ show guide/);
   assert.match(app.draw().join(' '), /Casting can shift tones/);
   app.key('left');
   expect(app.draw(),'Shape & crop');
@@ -60,6 +61,23 @@ test('focus clamps durations and gives no credit for reset or skip', () => {
   expect(app.draw(22000),'BREAK','30:00','Completed sessions  0');
   expect(open('living','focus').draw(),'25:00');
 });
+test('focus recovers skipped or reset time paused and clears undo on start', () => {
+  const app = open('living','focus');
+  app.key('ok',0);
+  app.key('right',30000);
+  expect(app.draw(50000),'BREAK','Focus skipped');
+  app.key('left',60000);
+  expect(app.draw(90000),'FOCUS','PAUSED','24:30');
+  app.key('left',90000);
+  expect(app.draw(90000),'READY','Focus reset','25:00');
+  app.key('left',95000);
+  expect(app.draw(95000),'PAUSED','24:30');
+  app.key('right',95000);
+  app.key('ok',95000);
+  app.key('left',96000);
+  expect(app.draw(96000),'BREAK','RUNNING','04:59','Completed sessions  0');
+  expect(app.draw(395000),'FOCUS','READY','Break complete');
+});
 
 test('score wraps selection, prevents negative points, locks a win and undoes it', () => {
   const app = open('living','score');
@@ -98,7 +116,9 @@ test('score changes roster, target, name and color, then undoes a new game', () 
   press(app,'up',2);
   app.key('ok');
   assert.equal(app.draw().filter(s=>s==='00').length,4);
-  press(app,'ok',2);
+  app.key('ok');
+  assert.match(app.draw().join(' '),/Restore previous game/);
+  app.key('ok');
   expect(app.draw(),'07');
   app.key('ok');
   app.key('down');
@@ -106,6 +126,15 @@ test('score changes roster, target, name and color, then undoes a new game', () 
   app.key('ok');
   assert.equal(app.draw().includes('Puffins'),false);
   expect(app.draw(),'Badgers','Geckos');
+});
+test('score previews the affected team even when another team is selected', () => {
+  const app = open('living','score');
+  press(app,'up',2);
+  app.key('right');
+  app.key('ok');
+  assert.match(app.draw().join(' '),/Restore Otters to 1/);
+  app.key('ok');
+  expect(app.draw(),'Selected   /   Otters','01');
 });
 
 test('lapse presets calculate frames, clip duration and decimal storage', () => {
@@ -119,6 +148,23 @@ test('lapse presets calculate frames, clip duration and decimal storage', () => 
   expect(app.draw(),'Seedling','1008','42.00 s','2.016 GB');
   app.key('ok');
   expect(app.draw(),'Clouds');
+});
+test('lapse keeps a custom plan in the rotation and only shows available arrows', () => {
+  const app = open('living','lapse');
+  press(app,'left',3);
+  assert.ok(!app.draw().includes('‹'));
+  app.key('down');
+  app.key('right');
+  expect(app.draw(),'Custom','1 s','90 min','5400');
+  press(app,'ok',3);
+  expect(app.draw(),'Seedling');
+  assert.match(app.draw().join(' '),/Next preset · Custom/);
+  app.key('ok');
+  expect(app.draw(),'Custom','1 s','90 min','5400');
+  app.key('ok');
+  expect(app.draw(),'Clouds','720');
+  press(app,'right',30);
+  assert.ok(!app.draw().includes('›'));
 });
 
 test('lapse rounds partial intervals up, adjusts all fields and warns for one shot', () => {

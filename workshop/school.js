@@ -39,7 +39,8 @@
       const others = shuffle(deck.filter(i => i !== target));
       choices = shuffle([target, ...others.slice(0, 2)]);
       selected = 1;
-      solved = missed = false;
+      solved = false;
+      missed = new Set();
     }
     function begin() {
       deck = shuffle(codes.map((_, i) => i));
@@ -64,7 +65,7 @@
         const pos = x + Math.min(units, Math.max(0, elapsed))*step;
         line(g, pos, 196, pos, 270, orange, 5);
         dot(g, pos, 270, 6, orange);
-        if (elapsed < units) center(g, 'Tracing', 612, 175, 19, orange);
+        center(g, elapsed < units ? 'Tracing' : 'Done', 612, 175, 22, orange);
       }
     }
     function guide(g) {
@@ -103,8 +104,8 @@
         } else if (k !== 'ok') selected = wrap(selected + direction(k), 3);
         else if (choices[selected] === deck[round]) {
           solved = true;
-          if (!missed) score++;
-        } else missed = true;
+          if (!missed.size) score++;
+        } else missed.add(selected);
       },
       draw(g, now) {
         rect(g, 8, 8, 682, 377, panel);
@@ -112,7 +113,7 @@
         if (quiz && round === deck.length) {
           center(g, 'All 36 decoded', 349, 142, 50, mint);
           center(g, score + ' correct on first try', 349, 225, 30);
-          hints(g, 'Up   Study', 'OK   New round');
+          hints(g, '↑   Study', 'OK   New round');
           return;
         }
         const target = quiz ? deck[round] : index;
@@ -127,17 +128,19 @@
           choices.forEach((i, j) => {
             rect(g, 105+j*166, 283, 156, 53, j === selected ? solved ? mint : orange : slate, 12);
             center(g, symbols[i], 183+j*166, 310, 31, j === selected ? ink : white);
+            if (missed.has(j)) center(g, '×', 235+j*166, 310, 29, j === selected ? ink : orange);
           });
-          center(g, solved ? 'Correct!' : missed ? 'Try another character' : 'Read the marks above',
+          center(g, solved ? 'Correct!' : missed.size ? 'Try another character' : 'Read the marks above',
             349, 361, 22, solved ? mint : grey);
-          if (solved) hints(g, 'Up   Study', round === 35 ? 'OK   Results' : 'OK   Next');
-          else hints(g, 'Left / Right   Choose', 'OK   Check', 'Up   Study');
+          if (solved) hints(g, '↑   Study', round === 35 ? 'OK   Results' : 'OK   Next');
+          else hints(g, '← →   Choose', 'OK   Check', '↑   Study');
         } else {
           for (let d = -4; d <= 4; d++) {
             rect(g, 317+d*71, 297, 64, 62, d ? slate : orange, 12);
             center(g, symbols[wrap(index+d, 36)], 349+d*71, 329, 30, d ? grey : ink);
           }
-          hints(g, 'Left / Right   Browse A–Z, 0–9', 'OK   Trace timing', 'Down   Decode');
+          hints(g, '← →   Browse A–Z, 0–9', start === null ? 'OK   Trace timing' : 'OK   Replay',
+            !deck ? '↓   Decode' : round === deck.length ? '↓   Results' : '↓   Resume quiz');
         }
       }
     };
@@ -153,6 +156,7 @@
     const steps = [1, 10, 100, 1000, 10000, 100000];
     let preset = 2, step = 2, frequency = presets[preset][0];
     const mhz = n => (n/1000).toFixed(3) + ' MHz';
+    const stepLabel = n => n < 1000 ? n + ' kHz' : n/1000 + ' MHz';
     const length = metres => metres >= 1 ? metres.toFixed(4) + ' m' : (metres*100).toFixed(3) + ' cm';
     function sky(g) {
       const gradient = g.createLinearGradient(0, 10, 0, 305);
@@ -183,7 +187,11 @@
         else if (k === 'up' || k === 'down') {
           preset = wrap(preset+direction(k), presets.length);
           frequency = presets[preset][0];
-        } else frequency = Math.min(6000000, Math.max(100, frequency + direction(k)*steps[step]));
+        } else {
+          frequency = Math.min(6000000, Math.max(100, frequency + direction(k)*steps[step]));
+          const match = presets.findIndex(p => p[0] === frequency);
+          if (match >= 0) preset = match;
+        }
       },
       draw(g) {
         sky(g);
@@ -194,7 +202,7 @@
           235, 143, 24, orange);
         rect(g, 8, 316, 455, 69, panel);
         text(g, 'TUNING STEP', 30, 351, 19, grey);
-        text(g, mhz(steps[step]), 439, 351, 29, blue, 700, 'right');
+        text(g, stepLabel(steps[step]), 439, 351, 29, blue, 700, 'right');
         rect(g, 476, 8, 636, 377, panel);
         text(g, 'FREE SPACE', 502, 39, 21, mint, 800);
         text(g, 'λ = c / f', 1086, 39, 25, grey, 700, 'right');
@@ -209,7 +217,8 @@
         });
         text(g, 'Reference lengths only. Materials, end effects', 502, 325, 22, grey);
         text(g, 'and surroundings change practical lengths.', 502, 356, 22, grey);
-        hints(g, 'Up / Down   Preset', 'Left / Right   Tune', 'OK   Change step');
+        const tune = frequency === 100 ? '→   Tune up' : frequency === 6000000 ? '←   Tune down' : '← →   Tune';
+        hints(g, '↑ ↓   Preset', tune, 'OK   Step → ' + stepLabel(steps[(step+1) % steps.length]));
       }
     };
   });
@@ -225,7 +234,11 @@
       ['XNOR', 'The inputs match', (a,b) => 1-(a ^ b)]
     ];
     const rows = i => gates[i][0] === 'NOT' ? [0, 1] : [0, 1, 2, 3];
-    let gate = 0, a = 1, b = 0, deck = null, turn, guess, feedback, score;
+    let gate = 0, a = 1, b = 0, deck = null, turn, guess, feedback, score, saved;
+    function leavePractice() {
+      [gate, a, b] = saved;
+      deck = null;
+    }
     function ask() {
       const [i, row] = deck[turn];
       gate = i;
@@ -244,7 +257,7 @@
     }
     function circuit(g, name, output) {
       const unary = name === 'NOT', invert = ['NOT', 'NAND', 'NOR', 'XNOR'].includes(name);
-      const xor = name.includes('XOR');
+      const xor = name === 'XOR' || name === 'XNOR';
       line(g, 106, unary ? 212 : 154, 335, unary ? 212 : 154, signal(a), 7);
       terminal(g, 106, unary ? 212 : 154, 'A', a);
       if (!unary) {
@@ -293,15 +306,16 @@
       key(k) {
         if (!deck) {
           if (k === 'ok') {
+            saved = [gate, a, b];
             deck = shuffle(gates.flatMap((_, i) => rows(i).map(r => [i, r])));
             turn = score = 0;
             ask();
           } else if (k === 'up') a ^= 1;
           else if (k === 'down') { if (rows(gate).length > 2) b ^= 1; }
           else gate = wrap(gate+direction(k), gates.length);
-        } else if (k === 'up') deck = null;
+        } else if (k === 'up') leavePractice();
         else if (k === 'ok') {
-          if (turn === deck.length) deck = null;
+          if (turn === deck.length) leavePractice();
           else if (feedback) {
             if (++turn < deck.length) ask();
           } else if (guess === gates[gate][2](a,b)) {
@@ -331,7 +345,7 @@
             rect(g, 776+156*n, 138, 136, 124, guess === n ? orange : slate);
             center(g, String(n), 844+156*n, 200, 66, guess === n ? ink : white);
           }
-          center(g, 'OK to reveal table', 922, 318, 23);
+          center(g, score + ' correct so far', 922, 318, 23);
         } else {
           center(g, deck ? feedback + '   ·   You chose ' + guess : 'TRUTH TABLE', 922, 46, 23,
             deck && feedback === 'Incorrect' ? orange : mint);
@@ -347,9 +361,9 @@
           });
           if (unary) center(g, 'One input only', 922, 302, 22, grey);
         }
-        if (!deck) hints(g, 'Left / Right   Gate', unary ? 'Up   Toggle A' : 'Up   Toggle A    Down   Toggle B', 'OK   Practice');
-        else if (hidden) hints(g, 'Left   0     Right   1', 'OK   Check', 'Up   Exit practice');
-        else hints(g, turn === 25 ? 'OK   Results' : 'OK   Next', 'Up   Exit practice');
+        if (!deck) hints(g, '← →   Gate', unary ? '↑   Toggle A' : '↑   Toggle A    ↓   Toggle B', 'OK   Practice');
+        else if (hidden) hints(g, '←   0     →   1', 'OK   Check ' + guess, '↑   Exit practice');
+        else hints(g, score + ' / ' + (turn+1) + ' correct', turn === 25 ? 'OK   Results' : 'OK   Next', '↑   Exit practice');
       }
     };
   });
@@ -364,6 +378,7 @@
     const tools = ['Undo', 'Clear', ...stamps.map(s => s[0])];
     let pixels = stamps[0][1].slice(), x = 3, y = 3, tool = 0, inTools = false;
     const history = [];
+    let status = '';
     const lit = (row, col) => row & (128 >> col);
     const hex = n => '0x' + n.toString(16).toUpperCase().padStart(2, '0');
     const pink = '#ff94bf';
@@ -374,21 +389,29 @@
       });
     }
     function edit(next) {
-      if (next.every((v,i) => v === pixels[i])) return;
+      if (next.every((v,i) => v === pixels[i])) return false;
       history.push(pixels);
       if (history.length > 128) history.shift();
       pixels = next;
+      return true;
     }
     return {
       static: true,
       key(k) {
+        status = '';
         if (inTools) {
           if (k === 'left' || k === 'right') {
             inTools = false;
             x = k === 'left' ? 7 : 0;
           } else if (k !== 'ok') tool = wrap(tool+direction(k), tools.length);
-          else if (tool === 0) pixels = history.pop() || pixels;
-          else edit(tool === 1 ? Array(8).fill(0) : stamps[tool-2][1].slice());
+          else if (tool === 0) {
+            status = history.length ? 'Undone' : 'Nothing to undo';
+            if (history.length) pixels = history.pop();
+          } else if (tool === 1) {
+            status = edit(Array(8).fill(0)) ? 'Cleared' : 'Already clear';
+          } else {
+            status = edit(stamps[tool-2][1].slice()) ? tools[tool] + ' loaded' : 'Already loaded';
+          }
         } else if (k === 'up' || k === 'down') y = wrap(y+direction(k), 8);
         else if (k === 'ok') {
           const next = pixels.slice();
@@ -434,10 +457,11 @@
           center(g, String(i+1), 941, cy, 19, grey);
           center(g, hex(row), 1024, cy, 24, white);
         });
-        center(g, inTools ? tools[tool] : 'X ' + (x+1) + '    Y ' + (y+1), 790, 291, 23, orange);
+        center(g, inTools ? status || tools[tool] : 'X ' + (x+1) + '    Y ' + (y+1), 790, 291, 23, orange, 211);
         center(g, 'Top row first   ·   Left pixel = bit 7', 894, 351, 22, grey, 408);
-        if (inTools) hints(g, 'Up / Down   Choose', 'OK   ' + (tool > 1 ? 'Load stamp' : tools[tool]), 'Left / Right   Edit grid');
-        else hints(g, 'D-pad   Move', 'OK   Toggle pixel', 'Past left / right edge   Tools');
+        if (inTools) hints(g, '↑ ↓   Choose', 'OK   ' + (tool > 1 ? 'Replace with ' + tools[tool] : tools[tool]), '← →   Edit grid');
+        else hints(g, 'D-pad   Move', lit(pixels[y],x) ? 'OK   Erase pixel' : 'OK   Draw pixel',
+          x === 0 ? '←   Tools' : x === 7 ? '→   Tools' : 'Past left / right edge   Tools');
       }
     };
   });

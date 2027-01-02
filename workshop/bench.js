@@ -10,14 +10,20 @@
     wrap(position + (k === 'right' ? 1 : k === 'left' ? -1 : 0), count);
   const hex = byte => '0x' + byte.toString(16).padStart(2, '0').toUpperCase();
 
+  // A manual edit can already match the next sample. Always preview the actual change.
+  function nextSample(samples, index, matches, delta = 1) {
+    const next = wrap(index + delta, samples.length);
+    return matches(samples[next]) ? wrap(next + delta, samples.length) : next;
+  }
+
   function center(g, label, x, y, size, color = white, width, weight = 700) {
     text(g, label, x, y, size, color, weight, 'center', width);
   }
 
-  function controls(g, select, adjust, action) {
+  function controls(g, select, adjust, action, down) {
     line(g, 14, 397, 1106, 397, '#34485e', 2);
     center(g, '← →  ' + select, 174, 425, 22, muted, 310);
-    center(g, '↑ ↓  ' + adjust, 536, 425, 22, white, 380);
+    center(g, down ? '↑  ' + adjust + '     ↓  ' + down : '↑ ↓  ' + adjust, 536, 425, 22, white, 380);
     center(g, 'OK  ' + action, 918, 425, 22, orange, 360);
   }
 
@@ -45,13 +51,15 @@
     const titles = ['First digit', 'Second digit', 'Multiplier', 'Tolerance'];
     const examples = [[4, 7, 2, 0], [2, 2, 1, 0], [3, 3, 1, 0], [1, 0, 2, 0], [1, 0, 3, 0], [1, 0, 4, 0], [1, 0, 5, 0]];
     let example = 0, cursor = 0, bands = examples[0].slice();
+    const next = () => nextSample(examples, example, sample => sample.every((v, i) => bands[i] === v));
+    const value = ([a, b, m]) => (10 * a + b) * 10 ** m;
 
     return {
       static: true,
       key(k, now) {
         cursor = move(cursor, k, 4);
         if (k === 'ok') {
-          example = wrap(example + 1, examples.length);
+          example = next();
           bands = examples[example].slice();
         } else if (step(k)) {
           const min = [1, 0, -2, 0][cursor];
@@ -62,7 +70,7 @@
       draw(g, now) {
         const [a, b, m, t] = bands;
         const [tolColor, tolerance] = tolerances[t];
-        const resistance = (10 * a + b) * 10 ** m;
+        const resistance = value(bands);
         const delta = resistance * tolerance / 100;
         center(g, ohms(resistance), 204, 48, 52, mint, 370);
         center(g, '±' + tolerance + '%', 466, 48, 34, white, 167);
@@ -99,7 +107,7 @@
         });
         rect(g, 139, 133, 842, 12, 'rgba(255,255,255,0.22)', 6);
         rect(g, 140, 205, 840, 13, 'rgba(48,22,6,0.15)', 6);
-        controls(g, 'Choose band', 'Change ' + titles[cursor].toLowerCase(), 'Next example');
+        controls(g, 'Choose band', 'Change ' + titles[cursor].toLowerCase(), 'Example → ' + ohms(value(examples[next()])));
       }
     };
   });
@@ -158,7 +166,8 @@
   Workshop.register('led', () => {
     const supplies = [18, 30, 33, 37, 42, 50, 90, 120, 240];
     const tolerances = [0, 1, 5, 10];
-    const titles = ['Supply', 'LED forward', 'Target', 'R tolerance'];
+    const titles = ['Supply', 'LED forward voltage', 'Target current', 'R tolerance'];
+    const limits = [[10, 240], [10, 40], [1, 20], [0, tolerances.length - 1]];
     const settings = [50, 20, 10, 0]; // tenths of a volt, tenths of a volt, mA, tolerance index
     let cursor = 0;
 
@@ -169,7 +178,7 @@
         if (k === 'ok') {
           settings[0] = supplies.find(v => v > settings[0]) || supplies[0];
         } else if (step(k)) {
-          const min = [10, 10, 1, 0][cursor], max = [240, 40, 20, 3][cursor];
+          const [min, max] = limits[cursor];
           settings[cursor] = Math.min(max, Math.max(min, settings[cursor] + step(k)));
         }
       },
@@ -190,25 +199,28 @@
             ['Voltage across R', (drop / 1000).toFixed(1) + ' V'],
             ['LED current', current.toFixed(2) + ' mA'],
             ['Power in R', (current * drop / 1000).toFixed(2) + ' mW'],
-            ['At minimum R', peak.toFixed(2) + ' mA']
+            ['Max current at min R', peak.toFixed(2) + ' mA']
           ];
           results.forEach(([label, value], i) => {
             const x = 145 + i * 277;
             center(g, label, x, 183, 20, muted, 262);
             center(g, value, x, 219, 30, i === 1 ? mint : white, 262);
           });
-          center(g, 'Nominal values  ·  Only R tolerance is modeled. Check LED and source limits.', 560, 264, 20, muted, 1080);
+          center(g, 'Only R tolerance is modeled. Check LED and supply limits.', 560, 264, 22, muted, 1080);
         } else {
           center(g, 'No voltage headroom', 910, 61, 29, orange, 365);
-          center(g, 'Supply ≤ LED forward voltage', 910, 105, 22, white, 365);
-          center(g, 'A series resistor cannot set this current.', 560, 201, 30, orange, 1070);
-          center(g, 'Raise the supply or choose an LED with a lower forward voltage.', 560, 249, 23, white, 1070);
+          center(g, 'Supply must exceed ' + (forward / 10).toFixed(1) + ' V', 910, 105, 22, white, 365);
+          center(g, 'Raise the supply to ' + ((forward + 1) / 10).toFixed(1) + ' V or more.', 560, 201, 30, orange, 1070);
+          center(g, 'Or choose an LED with a lower forward voltage.', 560, 249, 23, white, 1070);
         }
         const values = [(supply / 10).toFixed(1) + ' V', (forward / 10).toFixed(1) + ' V',
           target + ' mA', tolerance ? '±' + tolerance + '%' : 'Nominal'];
         values.forEach((value, i) => field(g, 12 + i * 277, 297, 264, titles[i], value, i === cursor, mint));
         const next = supplies.find(v => v > supply) || supplies[0];
-        controls(g, 'Choose input', 'Adjust ' + titles[cursor].toLowerCase(), 'Supply → ' + next / 10 + ' V');
+        const [min, max] = limits[cursor];
+        const change = ['0.1 V', '0.1 V', '1 mA', 'Tolerance'][cursor];
+        const limit = settings[cursor] === min ? '  ·  Min' : settings[cursor] === max ? '  ·  Max' : '';
+        controls(g, 'Choose input', change + limit, 'Supply → ' + next / 10 + ' V');
       }
     };
   });
@@ -229,6 +241,7 @@
   Workshop.register('bits', () => {
     const presets = [0x41, 0x55, 0xaa, 0xff, 0, 0x7f, 0x80, 0x0f, 0xf0];
     let preset = 0, byte = presets[0], cursor = 7;
+    const next = delta => nextSample(presets, preset, sample => sample === byte, delta);
 
     return {
       static: true,
@@ -236,7 +249,7 @@
         cursor = move(cursor, k, 8);
         if (k === 'ok') byte ^= 1 << (7 - cursor);
         if (step(k)) {
-          preset = wrap(preset + step(k), presets.length);
+          preset = next(step(k));
           byte = presets[preset];
         }
       },
@@ -271,12 +284,13 @@
         const bit = 7 - cursor, mask = 1 << bit;
         center(g, 'D' + bit + '   ·   Mask ' + hex(mask) + '   ·   Weight ' + mask, 280, 368, 23, cyan, 524);
         center(g, 'After toggle   ' + hex(byte ^ mask) + '   /   ' + (byte ^ mask) + ' unsigned', 833, 368, 23, white, 522);
-        controls(g, 'Select bit', 'Cycle presets', 'Toggle D' + bit);
+        controls(g, 'Select bit', 'Load ' + hex(presets[next(1)]), 'Set D' + bit + ' to ' + (byte & mask ? 0 : 1),
+          'Load ' + hex(presets[next(-1)]));
       }
     };
   });
 
-  function waveform(g, byte, parity) {
+  function waveform(g, byte, parity, cursor) {
     const cells = [['Start', 0, orange]];
     let odd = 0;
     for (let i = 0; i < 8; i++) {
@@ -299,7 +313,11 @@
       const y = level ? high : low;
       rect(g, x + 1, 115, width - 2, 198, i % 2 ? '#16283b' : '#102132', 4);
       line(g, x, 117, x, 312, '#3e5368', 1);
-      center(g, label, mid, 135, 20, color, width - 4);
+      // D0–D3 belong to the right hex digit, even though they are sent first.
+      const linked = cursor === 1 ? i >= 1 && i <= 4 : cursor === 0 ? i >= 5 && i <= 8 :
+        cursor === 3 && label === 'Parity';
+      if (linked) rect(g, x + 5, 116, width - 10, 38, lilac, 8);
+      center(g, label, mid, 135, 20, linked ? ink : color, width - 4);
       center(g, level, mid, 293, 24, color);
       if (previous !== y) line(g, x, previous, x, y, color, 5);
       line(g, x, y, x + width, y, color, 5);
@@ -314,6 +332,7 @@
     const parities = ['None', 'Even', 'Odd'];
     const examples = [0x53, 0x55, 0x00, 0xff, 0x41, 0x0a];
     let example = 0, byte = examples[0], rate = 4, parity = 0, cursor = 1;
+    const next = () => nextSample(examples, example, sample => sample === byte);
 
     return {
       static: true,
@@ -321,7 +340,7 @@
         cursor = move(cursor, k, 4);
         const delta = step(k);
         if (k === 'ok') {
-          example = wrap(example + 1, examples.length);
+          example = next();
           byte = examples[example];
         } else if (delta) {
           if (cursor === 0) byte = wrap(byte + 16 * delta, 256);
@@ -338,12 +357,13 @@
         const labels = ['High hex digit', 'Low hex digit', 'Baud', 'Parity'];
         const values = [digits[2], digits[3], baud, mode];
         values.forEach((value, i) => field(g, 238 + 220 * i, 8, 208, labels[i], value, i === cursor, lilac));
-        const count = waveform(g, byte, mode);
+        const count = waveform(g, byte, mode, cursor);
         const us = bits => Number((bits * 1e6 / baud).toFixed(3)) + ' µs';
-        center(g, 'Bit time   ' + us(1), 182, 356, 23, cyan, 340);
+        if (cursor === 2) rect(g, 14, 328, 731, 55, panel, 12);
+        center(g, 'Bit time   ' + us(1), 182, 356, 23, cursor === 2 ? lilac : cyan, 340);
         center(g, 'Frame   ' + us(count), 559, 356, 23, white, 375);
         center(g, count + ' bits  ·  1 stop bit', 931, 356, 23, muted, 344);
-        controls(g, 'Choose field', 'Change ' + labels[cursor].toLowerCase(), 'Sample → ' + hex(examples[(example + 1) % examples.length]));
+        controls(g, 'Choose field', ['Change D4–D7', 'Change D0–D3', 'Change baud', 'Change parity'][cursor], 'Sample → ' + hex(examples[next()]));
       }
     };
   });

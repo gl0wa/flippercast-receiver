@@ -236,7 +236,7 @@ nav .pair-device:not(:focus) {border:1px solid #6c5947;color:var(--hot);backgrou
 .music-song:focus .music-number {color:inherit}
 .music-add {width:3.34rem;height:100%;padding:0;font-size:1.5rem;font-weight:500}
 .music-add[aria-pressed=true]:not(:focus) {color:var(--mint);background:#193a3c}
-.music-status {color:var(--muted);font-size:.91rem}
+.music-status {color:var(--muted);font-size:.91rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .music-status.warning {color:#ffc479}
 @media (max-aspect-ratio:5/4) {
   .music-welcome {grid-template-columns:32% 1fr;padding:1rem;gap:1.5rem}

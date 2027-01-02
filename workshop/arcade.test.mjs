@@ -41,6 +41,15 @@ test('relay breaks a live connection, restores it, and resets below the grid', (
   expect(play(a,'ddddd'),'OK   Reset circuit');
   assert.deepEqual(play(a,'o'),start);
 });
+test('relay can undo from below any column and returns to the rotated tile', () => {
+  const a = open('arcade','relay');
+  const start = a.draw();
+  const first = play(a,'o');
+  expect(play(a,'lorrrddd'),'Left   Undo last turn');
+  assert.deepEqual(play(a,'l'),first);
+  assert.deepEqual(play(a,'dddl'),start);
+  expect(play(a,'orro'),'Lamp online!');
+});
 
 test('cargo ships every bay and replays', () => {
   campaign('cargo',['rrr','drrrulu','lluddul','uudrrrurrululdd','uuulldlulddrrrdruuu'],'Shipped!');
@@ -62,6 +71,16 @@ test('cargo cannot push a pair of crates or undo a blocked move', () => {
   const blocked = play(a,'rrrodrrruluorrruullld');
   expect(blocked,'No room to push.');
   assert.equal(play(a,'oo')[5],String(Number(blocked[5])-1));
+});
+test('cargo flags a dead push along a wall and lets the player undo it', () => {
+  const a = open('arcade','cargo');
+  expect(a.draw(),'D-pad   Move robot');
+  const safe = play(a,'drru');
+  assert.doesNotMatch(safe.join(' '),/stuck/);
+  expect(play(a,'u'),'Crate stuck! OK twice to undo.');
+  expect(play(a,'o'),'← →   Switch to reset');
+  expect(play(a,'o'),'Move undone.');
+  expect(play(a,'u'),'Crate stuck! OK twice to undo.');
 });
 
 test('orbit lands at all sites, including the last with no fuel left', () => {
@@ -85,11 +104,25 @@ test('orbit can coast but cannot burn on empty', () => {
   assert.deepEqual(play(a,'ulrd'),empty);
   assert.notDeepEqual(play(a,'o'),empty);
 });
+test('orbit previews a risky coast and explains how to avoid the crash', () => {
+  const a = open('arcade','orbit');
+  expect(play(a,'oruou'),'OK   Coast  •  Sideways skid');
+  const end = play(a,'o');
+  expect(end,'Sideways skid');
+  expect(end,'Down stops sideways drift.');
+  assert.match(end[6],/Turn 6$/);
+  expect(play(a,'ooruoud'),'Touchdown!');
+});
 
 test('duel rejects disconnected and occupied cells without passing', () => {
   const a = open('arcade','duel');
-  expect(play(a,'ro'),'OK   Needs a ring');
-  expect(play(a,'ldo'),'Player 1 to plant');
+  const disconnected = play(a,'ro');
+  expect(disconnected,'Needs a ring   •   Move Left');
+  expect(disconnected,'Player 1 to plant');
+  const occupied = play(a,'ldo');
+  expect(occupied,'Player 1 to plant');
+  expect(occupied,'Tile already taken.');
+  expect(occupied,'Needs a ring   •   Move Up');
   expect(play(a,'ro'),'Player 2 to plant');
 });
 test('duel supports either winner, pearl points, ties and alternating rematches', () => {

@@ -361,14 +361,19 @@
   function sync() { post('state', state()); }
   function gameMode(active) {
     screen = active ? 'game' : 'app';
+    hints();
     focus = 0;
     sync();
   }
   document.addEventListener('focusin', e => {
     if (e.target.tagName !== 'BUTTON') return;
     focus = controls().indexOf(e.target);
+    if (['discover','installed'].includes(screen)) hints(e.target);
     if (e.target.item) {
       lastCard = e.target.id.slice(2);
+      const grid = e.target.closest('.grid');
+      const count = view.querySelector('.total');
+      if (count && grid) count.textContent = (Array.prototype.indexOf.call(grid.children,e.target)+1)+' / '+grid.childElementCount;
       const m = e.target.item.release.manifest;
       const direct = bundled(e.target.item);
       info?.replaceChildren(box('summary', label(m.name + '   /   ' + m.author), text(tips[builtIn(e.target.item)] || m.description)),
@@ -379,13 +384,13 @@
       const shelf = e.target.closest('.shelves .grid');
       const pane = (shelf || view).getBoundingClientRect();
       if (shelf && !e.target.matches(':active')) {
-        const card=e.target;
-        const rowHeight=card.offsetHeight + parseFloat(getComputedStyle(shelf).rowGap);
-        if (bounds.bottom > pane.bottom - 3) shelf.scrollTop += rowHeight;
-        if (bounds.top < pane.top + 3) shelf.scrollTop -= rowHeight;
-        if (bounds.bottom < pane.top || bounds.top > pane.bottom) {
-          shelf.scrollTop = Math.max(0,card.offsetTop - rowHeight - 8);
-        }
+        // A return from details may jump several rows on a newly built grid.
+        // Align to a whole row and leave the focus ring inside the panel.
+        const inset = parseFloat(getComputedStyle(shelf).paddingTop);
+        const top = e.target.offsetTop;
+        if (top < shelf.scrollTop + inset - 1) shelf.scrollTop = top - inset;
+        else if (top + e.target.offsetHeight > shelf.scrollTop + shelf.clientHeight - inset + 1)
+          shelf.scrollTop = top + e.target.offsetHeight + inset - shelf.clientHeight;
         sync();
         return;
       }
@@ -411,7 +416,9 @@
     const active = document.activeElement;
     if (!list.includes(active)) return focusOn();
     const grid = view.querySelector('.grid');
-    if (grid && view.classList.contains('shelves')) {
+    if (grid && grid.childElementCount) {
+      if (active.id === 'b-'+tab && key === 'down' && get('b-'+lastCard))
+        return focusOn(lastCard);
       const cards = Array.from(grid.children);
       const n = cards.indexOf(active);
       const cols = getComputedStyle(grid).gridTemplateColumns.split(' ').length;
@@ -465,16 +472,27 @@
     view.scrollTop = 0;
     nav.replaceChildren();
     get('notice').hidden = true;
+    hints();
+  }
+  function hints(active, backLabel) {
     const hint = (key, action) => box('hint', el('kbd','',key),action);
-    const help = mode === 'hybrid' ? 'Use Flipper if TV arrows don’t work' :
+    const help = hybrid ? 'Flipper Zero  ·  Hold Back for menu' :
       android ? 'Hold OK on TV remote to pair' : 'Keyboard controls';
-    get('hints').replaceChildren(hint('← ↑ ↓ →','Move'),hint(desktop ? 'Enter' : 'OK','Select'),
-      hint(desktop ? 'Esc' : 'Back','Return'),box('help', help));
+    const browse = screen === 'discover' || screen === 'installed';
+    const back = backLabel || (browse && (filter || category !== 'all') ? 'Clear filters' :
+      screen === 'discover' ? 'Tabs' : ['installed','sources','updates'].includes(screen) ? 'Discover' :
+      screen === 'game' ? 'Controller Hub' : screen === 'app' ? 'App details' :
+      screen === 'confirm' ? 'Cancel' : screen === 'details' ? 'App list' : 'Return');
+    const select = active?.id === 'b-filter' ? 'Next source' : active?.item ?
+      (bundled(active.item) && !problems(active.item).length ? 'Open' : 'Details') : 'Select';
+    get('hints').replaceChildren(hint('← ↑ ↓ →','Move'),
+      ...(screen === 'game' ? [] : [hint(desktop ? 'Enter' : 'OK',select)]),
+      hint(desktop ? 'Esc' : 'Back',back),box('help', help));
   }
   function tabs(count) {
     for (const [name, title] of [['discover','Discover'],['installed','Installed'],['sources','Sources'],
       ['updates',count ? 'Updates · ' + count : 'Updates']]) {
-      nav.append(button(name, title, () => home(name), name === tab ? 'active' : ''));
+      nav.append(button(name, title, () => home(name,name === tab ? lastCard : undefined), name === tab ? 'active' : ''));
     }
     nav.append(button('guide','Controls',showGuide));
     // The local host opens its own protected panel. No web event approves pairing.
@@ -486,15 +504,16 @@
     const guide = (name, body) => box('guide-step',box('name',name),text(body));
     view.append(title('What controls the TV?'), box('panel guide',
       guide(hybrid ? 'Flipper Zero' : android ? 'TV remote' : 'Keyboard',
-        hybrid ? 'Open TV remote on your Flipper. Use the arrows, OK and Back. Some Cast TVs only send playback buttons.' :
+        hybrid ? 'Use the arrows, OK and Back on your Flipper. Some Cast TVs only send playback buttons.' :
         android ? 'Move the orange outline with the arrows. Press the round centre button to select. Press Back to return.' :
         'Use the arrow keys to move, Enter to select and Escape to go back. Click inside the TV first.'),
       guide(android ? 'Pair a phone or Flipper' : hybrid ? 'Keep your apps' : 'Try a game',
         android ? 'Hold the centre button on the TV remote for one second. Choose Phone or Flipper Zero. Compare the codes and approve with the TV remote.' :
-        hybrid ? 'OK opens a bundled app. Press Back for details and Pin to Flipper. Install imports on this TV if storage is available.' :
+        hybrid ? 'Open an app. Press Back for details, then choose Pin to Flipper. Find it under Installed next time.' :
         'Open Controller Hub and choose Play Star Chase. Use arrows for player 1 and W A S D for player 2.'),
-      guide(android ? 'After pairing' : 'Make your own',
+      guide(android ? 'After pairing' : hybrid ? 'Leave or stop casting' : 'Make your own',
         android ? 'On your phone, open Remote to play or Studio to make an app. On your Flipper, open TV remote. Hold Back on the Flipper to leave.' :
+        hybrid ? 'Hold Back on your Flipper for the menu. Choose TV remote to return, or Stop session to disconnect.' :
         'Build and test an app in FlipperCast Studio. Export the files to keep a copy.')),
       button('back','Back',close));
     focusOn('back');
@@ -521,7 +540,7 @@
       (category === 'games' && builtIn(i) === 'controller'));
     const installedTitle = hybrid ? 'Pinned & installed' : memoryOnly ? 'Installed this session' : 'Installed on TV';
     const header = box('spread',title(tab === 'installed' ? installedTitle : 'Browse apps'));
-    if (tab === 'discover') header.append(button('filter', (active?.catalog.name || 'All sources') + '  ▾', () => {
+    if (tab === 'discover') header.append(button('filter', (active?.catalog.name || 'All sources') + '  ↻', () => {
       const n = all.indexOf(active) + 1;
       filter = all[n]?.catalog.id || '';
       home(tab,'filter');
@@ -556,13 +575,21 @@
       card.item = item;
       grid.append(card);
     }
-    if (!items.length) view.append(box('panel', text(tab === 'installed' ? 'Nothing installed here yet. Choose an app in Discover to get started.' : 'No apps match this selection.'),
-      button('clear','Show all apps', () => {filter = ''; category = 'all'; home();})));
-    focusOn(target || grid.firstChild?.id.slice(2) || 'clear');
+    if (!items.length) {
+      const filtered = filter || category !== 'all';
+      const empty = tab === 'installed' ? (hybrid ?
+        'Open an app in Discover. Press Back, then choose Pin to Flipper to keep it here.' :
+        'Choose an app in Discover to get started.') : 'Enable a catalogue in Sources to browse apps.';
+      const next = filtered ? tab : tab === 'installed' ? 'discover' : 'sources';
+      view.append(box('panel', text(filtered ? 'No apps match this selection.' : empty),
+        button('clear',filtered ? 'Clear filters' : next === 'discover' ? 'Discover apps' : 'Manage sources',
+          () => {filter = ''; category = 'all'; home(next);})));
+    }
+    focusOn(target && get('b-'+target) ? target : grid.firstChild?.id.slice(2) || 'clear');
   }
 
   function updateList(offers,target) {
-    view.append(title('Updates'),text('Updates come from your catalogues. Open Sources to add a newer catalogue.'));
+    view.append(title('Updates'),text(hybrid ? 'Bundled apps update when you start a new Cast session with a newer receiver.' : 'Updates come from your catalogues. Open Sources to add a newer catalogue.'));
     function entry(item, failure) {
       const m = item.release.manifest;
       const old = installed(m.id);
@@ -780,14 +807,14 @@
     const pkg = await sdk.verifyPackage(bytes(item.raw), item.release);
     if (ticket !== revision || problems(item).length) return;
     reset('app', back, item);
-    running = openView(pkg, {view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview,gameMode,hybrid,board:capabilities.board});
+    running = openView(pkg, {backHint:value => hints(null,value),view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview,gameMode,hybrid,board:capabilities.board});
     sync();
   }
   function sourceList(target) {
     const list = sources();
     view.append(box('spread', title('Catalogue sources'), row(
-      button('import','Import files', () => get('files').click()),
-      ...(android || location.href === 'about:srcdoc' ? [button('add','Add from phone', () => {
+      ...(hybrid ? [] : [button('import','Import files', () => get('files').click())]),
+      ...(!hybrid && (android || location.href === 'about:srcdoc') ? [button('add','Add from phone', () => {
         request('addSource');
         notice(android ? 'Hold OK on the TV remote to pair. On your phone, open Catalogues and send one to the TV.' :
           'On the simulated phone, open Catalogues and send one to the TV.');
@@ -819,10 +846,10 @@
         commit({disabled:enabled(s) ? [...others,c.id] : others});
         clearSourceAttempts(c.id);
         inspect(s); focusOn('toggle');
-      }),button('refresh','Refresh', () => {
+      }),...(hybrid ? [] : [button('refresh','Refresh', () => {
         request('refresh',{sourceId:c.id});
         notice('Choose Import files and select the new catalogue. Nothing downloads automatically.');
-      }),button('delete','Remove', () => confirm('Remove source?', c.name + '\nTV installs will stay available.', () => {
+      })]),button('delete','Remove', () => confirm('Remove source?', c.name + '\nTV installs will stay available.', () => {
         commit({sources:library.sources.filter(t => t !== s),disabled:others,
           hidden:[...library.hidden.filter(id => id !== c.id), ...snapshot.filter(t => t.catalog.id === c.id).map(() => c.id)]});
         clearSourceAttempts(c.id);

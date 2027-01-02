@@ -166,3 +166,52 @@ test('UART frame timing excludes idle and includes optional parity at each baud'
   press(app, 'up');
   includes(app, '300', 'Frame   36666.667 µs');
 });
+
+test('resistor previews skip a sample already set by hand', () => {
+  const app = launch('resistor');
+  includes(app, 'OK  Example → 220 Ω');
+  press(app, 'ok');
+  press(app, 'up');
+  press(app, 'right');
+  press(app, 'up');
+  includes(app, '330 Ω', 'OK  Example → 1 kΩ');
+  press(app, 'ok');
+  includes(app, '1 kΩ', 'OK  Example → 10 kΩ');
+});
+
+test('LED shows the next viable voltage setting and the selected input limits', () => {
+  const app = launch('led');
+  press(app, 'ok', 4);
+  press(app, 'right');
+  press(app, 'up');
+  includes(app, 'Raise the supply to 2.2 V or more.', '↑ ↓  0.1 V');
+  press(app, 'left');
+  press(app, 'up', 4);
+  includes(app, 'LED current');
+  press(app, 'right', 2);
+  press(app, 'up', 10);
+  includes(app, '↑ ↓  1 mA  ·  Max');
+  press(app, 'right');
+  includes(app, '↑ ↓  Tolerance  ·  Min');
+});
+
+test('bit controls preview both preset directions and the next switch state', () => {
+  const app = launch('bits');
+  includes(app, '↑  Load 0x55     ↓  Load 0xF0', 'OK  Set D0 to 0');
+  press(app, 'ok');
+  includes(app, 'OK  Set D0 to 1');
+  press(app, 'down');
+  includes(app, '0xF0', '↑  Load 0x41     ↓  Load 0x0F');
+  press(app, 'up');
+  includes(app, '0x41');
+});
+
+test('UART ties the selected digit to its wire bits and skips duplicate sample bytes', () => {
+  const app = launch('uart');
+  includes(app, '↑ ↓  Change D0–D3', 'OK  Sample → 0x55');
+  press(app, 'up', 2);
+  press(app, 'left');
+  includes(app, '0x55', '↑ ↓  Change D4–D7', 'OK  Sample → 0x00');
+  press(app, 'ok');
+  includes(app, '0x00', 'OK  Sample → 0xFF');
+});

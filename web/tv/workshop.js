@@ -76,14 +76,20 @@ const Workshop = (() => {
     wrap(position + (k === 'right' ? 1 : k === 'left' ? -1 : 0), count);
   const hex = byte => '0x' + byte.toString(16).padStart(2, '0').toUpperCase();
 
+  // A manual edit can already match the next sample. Always preview the actual change.
+  function nextSample(samples, index, matches, delta = 1) {
+    const next = wrap(index + delta, samples.length);
+    return matches(samples[next]) ? wrap(next + delta, samples.length) : next;
+  }
+
   function center(g, label, x, y, size, color = white, width, weight = 700) {
     text(g, label, x, y, size, color, weight, 'center', width);
   }
 
-  function controls(g, select, adjust, action) {
+  function controls(g, select, adjust, action, down) {
     line(g, 14, 397, 1106, 397, '#34485e', 2);
     center(g, '← →  ' + select, 174, 425, 22, muted, 310);
-    center(g, '↑ ↓  ' + adjust, 536, 425, 22, white, 380);
+    center(g, down ? '↑  ' + adjust + '     ↓  ' + down : '↑ ↓  ' + adjust, 536, 425, 22, white, 380);
     center(g, 'OK  ' + action, 918, 425, 22, orange, 360);
   }
 
@@ -111,13 +117,15 @@ const Workshop = (() => {
     const titles = ['First digit', 'Second digit', 'Multiplier', 'Tolerance'];
     const examples = [[4, 7, 2, 0], [2, 2, 1, 0], [3, 3, 1, 0], [1, 0, 2, 0], [1, 0, 3, 0], [1, 0, 4, 0], [1, 0, 5, 0]];
     let example = 0, cursor = 0, bands = examples[0].slice();
+    const next = () => nextSample(examples, example, sample => sample.every((v, i) => bands[i] === v));
+    const value = ([a, b, m]) => (10 * a + b) * 10 ** m;
 
     return {
       static: true,
       key(k, now) {
         cursor = move(cursor, k, 4);
         if (k === 'ok') {
-          example = wrap(example + 1, examples.length);
+          example = next();
           bands = examples[example].slice();
         } else if (step(k)) {
           const min = [1, 0, -2, 0][cursor];
@@ -128,7 +136,7 @@ const Workshop = (() => {
       draw(g, now) {
         const [a, b, m, t] = bands;
         const [tolColor, tolerance] = tolerances[t];
-        const resistance = (10 * a + b) * 10 ** m;
+        const resistance = value(bands);
         const delta = resistance * tolerance / 100;
         center(g, ohms(resistance), 204, 48, 52, mint, 370);
         center(g, '±' + tolerance + '%', 466, 48, 34, white, 167);
@@ -165,7 +173,7 @@ const Workshop = (() => {
         });
         rect(g, 139, 133, 842, 12, 'rgba(255,255,255,0.22)', 6);
         rect(g, 140, 205, 840, 13, 'rgba(48,22,6,0.15)', 6);
-        controls(g, 'Choose band', 'Change ' + titles[cursor].toLowerCase(), 'Next example');
+        controls(g, 'Choose band', 'Change ' + titles[cursor].toLowerCase(), 'Example → ' + ohms(value(examples[next()])));
       }
     };
   });
@@ -224,7 +232,8 @@ const Workshop = (() => {
   Workshop.register('led', () => {
     const supplies = [18, 30, 33, 37, 42, 50, 90, 120, 240];
     const tolerances = [0, 1, 5, 10];
-    const titles = ['Supply', 'LED forward', 'Target', 'R tolerance'];
+    const titles = ['Supply', 'LED forward voltage', 'Target current', 'R tolerance'];
+    const limits = [[10, 240], [10, 40], [1, 20], [0, tolerances.length - 1]];
     const settings = [50, 20, 10, 0]; // tenths of a volt, tenths of a volt, mA, tolerance index
     let cursor = 0;
 
@@ -235,7 +244,7 @@ const Workshop = (() => {
         if (k === 'ok') {
           settings[0] = supplies.find(v => v > settings[0]) || supplies[0];
         } else if (step(k)) {
-          const min = [10, 10, 1, 0][cursor], max = [240, 40, 20, 3][cursor];
+          const [min, max] = limits[cursor];
           settings[cursor] = Math.min(max, Math.max(min, settings[cursor] + step(k)));
         }
       },
@@ -256,25 +265,28 @@ const Workshop = (() => {
             ['Voltage across R', (drop / 1000).toFixed(1) + ' V'],
             ['LED current', current.toFixed(2) + ' mA'],
             ['Power in R', (current * drop / 1000).toFixed(2) + ' mW'],
-            ['At minimum R', peak.toFixed(2) + ' mA']
+            ['Max current at min R', peak.toFixed(2) + ' mA']
           ];
           results.forEach(([label, value], i) => {
             const x = 145 + i * 277;
             center(g, label, x, 183, 20, muted, 262);
             center(g, value, x, 219, 30, i === 1 ? mint : white, 262);
           });
-          center(g, 'Nominal values  ·  Only R tolerance is modeled. Check LED and source limits.', 560, 264, 20, muted, 1080);
+          center(g, 'Only R tolerance is modeled. Check LED and supply limits.', 560, 264, 22, muted, 1080);
         } else {
           center(g, 'No voltage headroom', 910, 61, 29, orange, 365);
-          center(g, 'Supply ≤ LED forward voltage', 910, 105, 22, white, 365);
-          center(g, 'A series resistor cannot set this current.', 560, 201, 30, orange, 1070);
-          center(g, 'Raise the supply or choose an LED with a lower forward voltage.', 560, 249, 23, white, 1070);
+          center(g, 'Supply must exceed ' + (forward / 10).toFixed(1) + ' V', 910, 105, 22, white, 365);
+          center(g, 'Raise the supply to ' + ((forward + 1) / 10).toFixed(1) + ' V or more.', 560, 201, 30, orange, 1070);
+          center(g, 'Or choose an LED with a lower forward voltage.', 560, 249, 23, white, 1070);
         }
         const values = [(supply / 10).toFixed(1) + ' V', (forward / 10).toFixed(1) + ' V',
           target + ' mA', tolerance ? '±' + tolerance + '%' : 'Nominal'];
         values.forEach((value, i) => field(g, 12 + i * 277, 297, 264, titles[i], value, i === cursor, mint));
         const next = supplies.find(v => v > supply) || supplies[0];
-        controls(g, 'Choose input', 'Adjust ' + titles[cursor].toLowerCase(), 'Supply → ' + next / 10 + ' V');
+        const [min, max] = limits[cursor];
+        const change = ['0.1 V', '0.1 V', '1 mA', 'Tolerance'][cursor];
+        const limit = settings[cursor] === min ? '  ·  Min' : settings[cursor] === max ? '  ·  Max' : '';
+        controls(g, 'Choose input', change + limit, 'Supply → ' + next / 10 + ' V');
       }
     };
   });
@@ -295,6 +307,7 @@ const Workshop = (() => {
   Workshop.register('bits', () => {
     const presets = [0x41, 0x55, 0xaa, 0xff, 0, 0x7f, 0x80, 0x0f, 0xf0];
     let preset = 0, byte = presets[0], cursor = 7;
+    const next = delta => nextSample(presets, preset, sample => sample === byte, delta);
 
     return {
       static: true,
@@ -302,7 +315,7 @@ const Workshop = (() => {
         cursor = move(cursor, k, 8);
         if (k === 'ok') byte ^= 1 << (7 - cursor);
         if (step(k)) {
-          preset = wrap(preset + step(k), presets.length);
+          preset = next(step(k));
           byte = presets[preset];
         }
       },
@@ -337,12 +350,13 @@ const Workshop = (() => {
         const bit = 7 - cursor, mask = 1 << bit;
         center(g, 'D' + bit + '   ·   Mask ' + hex(mask) + '   ·   Weight ' + mask, 280, 368, 23, cyan, 524);
         center(g, 'After toggle   ' + hex(byte ^ mask) + '   /   ' + (byte ^ mask) + ' unsigned', 833, 368, 23, white, 522);
-        controls(g, 'Select bit', 'Cycle presets', 'Toggle D' + bit);
+        controls(g, 'Select bit', 'Load ' + hex(presets[next(1)]), 'Set D' + bit + ' to ' + (byte & mask ? 0 : 1),
+          'Load ' + hex(presets[next(-1)]));
       }
     };
   });
 
-  function waveform(g, byte, parity) {
+  function waveform(g, byte, parity, cursor) {
     const cells = [['Start', 0, orange]];
     let odd = 0;
     for (let i = 0; i < 8; i++) {
@@ -365,7 +379,11 @@ const Workshop = (() => {
       const y = level ? high : low;
       rect(g, x + 1, 115, width - 2, 198, i % 2 ? '#16283b' : '#102132', 4);
       line(g, x, 117, x, 312, '#3e5368', 1);
-      center(g, label, mid, 135, 20, color, width - 4);
+      // D0–D3 belong to the right hex digit, even though they are sent first.
+      const linked = cursor === 1 ? i >= 1 && i <= 4 : cursor === 0 ? i >= 5 && i <= 8 :
+        cursor === 3 && label === 'Parity';
+      if (linked) rect(g, x + 5, 116, width - 10, 38, lilac, 8);
+      center(g, label, mid, 135, 20, linked ? ink : color, width - 4);
       center(g, level, mid, 293, 24, color);
       if (previous !== y) line(g, x, previous, x, y, color, 5);
       line(g, x, y, x + width, y, color, 5);
@@ -380,6 +398,7 @@ const Workshop = (() => {
     const parities = ['None', 'Even', 'Odd'];
     const examples = [0x53, 0x55, 0x00, 0xff, 0x41, 0x0a];
     let example = 0, byte = examples[0], rate = 4, parity = 0, cursor = 1;
+    const next = () => nextSample(examples, example, sample => sample === byte);
 
     return {
       static: true,
@@ -387,7 +406,7 @@ const Workshop = (() => {
         cursor = move(cursor, k, 4);
         const delta = step(k);
         if (k === 'ok') {
-          example = wrap(example + 1, examples.length);
+          example = next();
           byte = examples[example];
         } else if (delta) {
           if (cursor === 0) byte = wrap(byte + 16 * delta, 256);
@@ -404,12 +423,13 @@ const Workshop = (() => {
         const labels = ['High hex digit', 'Low hex digit', 'Baud', 'Parity'];
         const values = [digits[2], digits[3], baud, mode];
         values.forEach((value, i) => field(g, 238 + 220 * i, 8, 208, labels[i], value, i === cursor, lilac));
-        const count = waveform(g, byte, mode);
+        const count = waveform(g, byte, mode, cursor);
         const us = bits => Number((bits * 1e6 / baud).toFixed(3)) + ' µs';
-        center(g, 'Bit time   ' + us(1), 182, 356, 23, cyan, 340);
+        if (cursor === 2) rect(g, 14, 328, 731, 55, panel, 12);
+        center(g, 'Bit time   ' + us(1), 182, 356, 23, cursor === 2 ? lilac : cyan, 340);
         center(g, 'Frame   ' + us(count), 559, 356, 23, white, 375);
         center(g, count + ' bits  ·  1 stop bit', 931, 356, 23, muted, 344);
-        controls(g, 'Choose field', 'Change ' + labels[cursor].toLowerCase(), 'Sample → ' + hex(examples[(example + 1) % examples.length]));
+        controls(g, 'Choose field', ['Change D4–D7', 'Change D0–D3', 'Change baud', 'Change parity'][cursor], 'Sample → ' + hex(examples[next()]));
       }
     };
   });
@@ -457,7 +477,8 @@ const Workshop = (() => {
       const others = shuffle(deck.filter(i => i !== target));
       choices = shuffle([target, ...others.slice(0, 2)]);
       selected = 1;
-      solved = missed = false;
+      solved = false;
+      missed = new Set();
     }
     function begin() {
       deck = shuffle(codes.map((_, i) => i));
@@ -482,7 +503,7 @@ const Workshop = (() => {
         const pos = x + Math.min(units, Math.max(0, elapsed))*step;
         line(g, pos, 196, pos, 270, orange, 5);
         dot(g, pos, 270, 6, orange);
-        if (elapsed < units) center(g, 'Tracing', 612, 175, 19, orange);
+        center(g, elapsed < units ? 'Tracing' : 'Done', 612, 175, 22, orange);
       }
     }
     function guide(g) {
@@ -521,8 +542,8 @@ const Workshop = (() => {
         } else if (k !== 'ok') selected = wrap(selected + direction(k), 3);
         else if (choices[selected] === deck[round]) {
           solved = true;
-          if (!missed) score++;
-        } else missed = true;
+          if (!missed.size) score++;
+        } else missed.add(selected);
       },
       draw(g, now) {
         rect(g, 8, 8, 682, 377, panel);
@@ -530,7 +551,7 @@ const Workshop = (() => {
         if (quiz && round === deck.length) {
           center(g, 'All 36 decoded', 349, 142, 50, mint);
           center(g, score + ' correct on first try', 349, 225, 30);
-          hints(g, 'Up   Study', 'OK   New round');
+          hints(g, '↑   Study', 'OK   New round');
           return;
         }
         const target = quiz ? deck[round] : index;
@@ -545,17 +566,19 @@ const Workshop = (() => {
           choices.forEach((i, j) => {
             rect(g, 105+j*166, 283, 156, 53, j === selected ? solved ? mint : orange : slate, 12);
             center(g, symbols[i], 183+j*166, 310, 31, j === selected ? ink : white);
+            if (missed.has(j)) center(g, '×', 235+j*166, 310, 29, j === selected ? ink : orange);
           });
-          center(g, solved ? 'Correct!' : missed ? 'Try another character' : 'Read the marks above',
+          center(g, solved ? 'Correct!' : missed.size ? 'Try another character' : 'Read the marks above',
             349, 361, 22, solved ? mint : grey);
-          if (solved) hints(g, 'Up   Study', round === 35 ? 'OK   Results' : 'OK   Next');
-          else hints(g, 'Left / Right   Choose', 'OK   Check', 'Up   Study');
+          if (solved) hints(g, '↑   Study', round === 35 ? 'OK   Results' : 'OK   Next');
+          else hints(g, '← →   Choose', 'OK   Check', '↑   Study');
         } else {
           for (let d = -4; d <= 4; d++) {
             rect(g, 317+d*71, 297, 64, 62, d ? slate : orange, 12);
             center(g, symbols[wrap(index+d, 36)], 349+d*71, 329, 30, d ? grey : ink);
           }
-          hints(g, 'Left / Right   Browse A–Z, 0–9', 'OK   Trace timing', 'Down   Decode');
+          hints(g, '← →   Browse A–Z, 0–9', start === null ? 'OK   Trace timing' : 'OK   Replay',
+            !deck ? '↓   Decode' : round === deck.length ? '↓   Results' : '↓   Resume quiz');
         }
       }
     };
@@ -571,6 +594,7 @@ const Workshop = (() => {
     const steps = [1, 10, 100, 1000, 10000, 100000];
     let preset = 2, step = 2, frequency = presets[preset][0];
     const mhz = n => (n/1000).toFixed(3) + ' MHz';
+    const stepLabel = n => n < 1000 ? n + ' kHz' : n/1000 + ' MHz';
     const length = metres => metres >= 1 ? metres.toFixed(4) + ' m' : (metres*100).toFixed(3) + ' cm';
     function sky(g) {
       const gradient = g.createLinearGradient(0, 10, 0, 305);
@@ -601,7 +625,11 @@ const Workshop = (() => {
         else if (k === 'up' || k === 'down') {
           preset = wrap(preset+direction(k), presets.length);
           frequency = presets[preset][0];
-        } else frequency = Math.min(6000000, Math.max(100, frequency + direction(k)*steps[step]));
+        } else {
+          frequency = Math.min(6000000, Math.max(100, frequency + direction(k)*steps[step]));
+          const match = presets.findIndex(p => p[0] === frequency);
+          if (match >= 0) preset = match;
+        }
       },
       draw(g) {
         sky(g);
@@ -612,7 +640,7 @@ const Workshop = (() => {
           235, 143, 24, orange);
         rect(g, 8, 316, 455, 69, panel);
         text(g, 'TUNING STEP', 30, 351, 19, grey);
-        text(g, mhz(steps[step]), 439, 351, 29, blue, 700, 'right');
+        text(g, stepLabel(steps[step]), 439, 351, 29, blue, 700, 'right');
         rect(g, 476, 8, 636, 377, panel);
         text(g, 'FREE SPACE', 502, 39, 21, mint, 800);
         text(g, 'λ = c / f', 1086, 39, 25, grey, 700, 'right');
@@ -627,7 +655,8 @@ const Workshop = (() => {
         });
         text(g, 'Reference lengths only. Materials, end effects', 502, 325, 22, grey);
         text(g, 'and surroundings change practical lengths.', 502, 356, 22, grey);
-        hints(g, 'Up / Down   Preset', 'Left / Right   Tune', 'OK   Change step');
+        const tune = frequency === 100 ? '→   Tune up' : frequency === 6000000 ? '←   Tune down' : '← →   Tune';
+        hints(g, '↑ ↓   Preset', tune, 'OK   Step → ' + stepLabel(steps[(step+1) % steps.length]));
       }
     };
   });
@@ -643,7 +672,11 @@ const Workshop = (() => {
       ['XNOR', 'The inputs match', (a,b) => 1-(a ^ b)]
     ];
     const rows = i => gates[i][0] === 'NOT' ? [0, 1] : [0, 1, 2, 3];
-    let gate = 0, a = 1, b = 0, deck = null, turn, guess, feedback, score;
+    let gate = 0, a = 1, b = 0, deck = null, turn, guess, feedback, score, saved;
+    function leavePractice() {
+      [gate, a, b] = saved;
+      deck = null;
+    }
     function ask() {
       const [i, row] = deck[turn];
       gate = i;
@@ -662,7 +695,7 @@ const Workshop = (() => {
     }
     function circuit(g, name, output) {
       const unary = name === 'NOT', invert = ['NOT', 'NAND', 'NOR', 'XNOR'].includes(name);
-      const xor = name.includes('XOR');
+      const xor = name === 'XOR' || name === 'XNOR';
       line(g, 106, unary ? 212 : 154, 335, unary ? 212 : 154, signal(a), 7);
       terminal(g, 106, unary ? 212 : 154, 'A', a);
       if (!unary) {
@@ -711,15 +744,16 @@ const Workshop = (() => {
       key(k) {
         if (!deck) {
           if (k === 'ok') {
+            saved = [gate, a, b];
             deck = shuffle(gates.flatMap((_, i) => rows(i).map(r => [i, r])));
             turn = score = 0;
             ask();
           } else if (k === 'up') a ^= 1;
           else if (k === 'down') { if (rows(gate).length > 2) b ^= 1; }
           else gate = wrap(gate+direction(k), gates.length);
-        } else if (k === 'up') deck = null;
+        } else if (k === 'up') leavePractice();
         else if (k === 'ok') {
-          if (turn === deck.length) deck = null;
+          if (turn === deck.length) leavePractice();
           else if (feedback) {
             if (++turn < deck.length) ask();
           } else if (guess === gates[gate][2](a,b)) {
@@ -749,7 +783,7 @@ const Workshop = (() => {
             rect(g, 776+156*n, 138, 136, 124, guess === n ? orange : slate);
             center(g, String(n), 844+156*n, 200, 66, guess === n ? ink : white);
           }
-          center(g, 'OK to reveal table', 922, 318, 23);
+          center(g, score + ' correct so far', 922, 318, 23);
         } else {
           center(g, deck ? feedback + '   ·   You chose ' + guess : 'TRUTH TABLE', 922, 46, 23,
             deck && feedback === 'Incorrect' ? orange : mint);
@@ -765,9 +799,9 @@ const Workshop = (() => {
           });
           if (unary) center(g, 'One input only', 922, 302, 22, grey);
         }
-        if (!deck) hints(g, 'Left / Right   Gate', unary ? 'Up   Toggle A' : 'Up   Toggle A    Down   Toggle B', 'OK   Practice');
-        else if (hidden) hints(g, 'Left   0     Right   1', 'OK   Check', 'Up   Exit practice');
-        else hints(g, turn === 25 ? 'OK   Results' : 'OK   Next', 'Up   Exit practice');
+        if (!deck) hints(g, '← →   Gate', unary ? '↑   Toggle A' : '↑   Toggle A    ↓   Toggle B', 'OK   Practice');
+        else if (hidden) hints(g, '←   0     →   1', 'OK   Check ' + guess, '↑   Exit practice');
+        else hints(g, score + ' / ' + (turn+1) + ' correct', turn === 25 ? 'OK   Results' : 'OK   Next', '↑   Exit practice');
       }
     };
   });
@@ -782,6 +816,7 @@ const Workshop = (() => {
     const tools = ['Undo', 'Clear', ...stamps.map(s => s[0])];
     let pixels = stamps[0][1].slice(), x = 3, y = 3, tool = 0, inTools = false;
     const history = [];
+    let status = '';
     const lit = (row, col) => row & (128 >> col);
     const hex = n => '0x' + n.toString(16).toUpperCase().padStart(2, '0');
     const pink = '#ff94bf';
@@ -792,21 +827,29 @@ const Workshop = (() => {
       });
     }
     function edit(next) {
-      if (next.every((v,i) => v === pixels[i])) return;
+      if (next.every((v,i) => v === pixels[i])) return false;
       history.push(pixels);
       if (history.length > 128) history.shift();
       pixels = next;
+      return true;
     }
     return {
       static: true,
       key(k) {
+        status = '';
         if (inTools) {
           if (k === 'left' || k === 'right') {
             inTools = false;
             x = k === 'left' ? 7 : 0;
           } else if (k !== 'ok') tool = wrap(tool+direction(k), tools.length);
-          else if (tool === 0) pixels = history.pop() || pixels;
-          else edit(tool === 1 ? Array(8).fill(0) : stamps[tool-2][1].slice());
+          else if (tool === 0) {
+            status = history.length ? 'Undone' : 'Nothing to undo';
+            if (history.length) pixels = history.pop();
+          } else if (tool === 1) {
+            status = edit(Array(8).fill(0)) ? 'Cleared' : 'Already clear';
+          } else {
+            status = edit(stamps[tool-2][1].slice()) ? tools[tool] + ' loaded' : 'Already loaded';
+          }
         } else if (k === 'up' || k === 'down') y = wrap(y+direction(k), 8);
         else if (k === 'ok') {
           const next = pixels.slice();
@@ -852,10 +895,11 @@ const Workshop = (() => {
           center(g, String(i+1), 941, cy, 19, grey);
           center(g, hex(row), 1024, cy, 24, white);
         });
-        center(g, inTools ? tools[tool] : 'X ' + (x+1) + '    Y ' + (y+1), 790, 291, 23, orange);
+        center(g, inTools ? status || tools[tool] : 'X ' + (x+1) + '    Y ' + (y+1), 790, 291, 23, orange, 211);
         center(g, 'Top row first   ·   Left pixel = bit 7', 894, 351, 22, grey, 408);
-        if (inTools) hints(g, 'Up / Down   Choose', 'OK   ' + (tool > 1 ? 'Load stamp' : tools[tool]), 'Left / Right   Edit grid');
-        else hints(g, 'D-pad   Move', 'OK   Toggle pixel', 'Past left / right edge   Tools');
+        if (inTools) hints(g, '↑ ↓   Choose', 'OK   ' + (tool > 1 ? 'Replace with ' + tools[tool] : tools[tool]), '← →   Edit grid');
+        else hints(g, 'D-pad   Move', lit(pixels[y],x) ? 'OK   Erase pixel' : 'OK   Draw pixel',
+          x === 0 ? '←   Tools' : x === 7 ? '→   Tools' : 'Past left / right edge   Tools');
       }
     };
   });
@@ -893,10 +937,10 @@ const Workshop = (() => {
 
   Workshop.register('display', () => {
     const guides = [
-      ['Shadow detail', 'Adjust black level until the dim steps just separate and the background stays black.'],
-      ['Highlight detail', 'Lower contrast if the bright steps merge into the white background.'],
-      ['Color bars', 'Look for distinct hues and a neutral gray row. Try a neutral picture preset first.'],
-      ['Shape & crop', 'Check for round circles and four intact corners. Try Original or Screen Fit on the TV.']
+      ['Shadow detail', 'Adjust black level so the dim steps separate and black stays black.'],
+      ['Highlight detail', 'Lower contrast if the bright steps blend into white.'],
+      ['Color bars', 'Check for distinct colors and a gray row with no color tint.'],
+      ['Shape & crop', 'Look for round circles and four corners. Try Screen Fit on the TV.']
     ];
     let page = 0, guide = true;
 
@@ -950,16 +994,16 @@ const Workshop = (() => {
         if (!guide) return;
         text(g, '0' + (page+1) + ' / 04', 22, 339, 20, peach);
         text(g, guides[page][0], 128, 339, 28, paper, 750);
-        text(g, '← →  Pattern      OK  Hide guide', 1096, 339, 22, mint, 650, 'right');
-        text(g, guides[page][1], 22, 382, 23, paper, 500, 'left', 1070);
-        text(g, 'Quick visual check only. Casting can shift tones, and this frame covers just the app area.', 22, 423, 20, mist, 500);
+        text(g, '← →  Pattern      OK  Hide / show guide', 1096, 339, 24, mint, 650, 'right');
+        text(g, guides[page][1], 22, 382, 26, paper, 600, 'left', 1070);
+        text(g, 'Visual check of the app area only. Casting can shift tones.', 22, 423, 22, mist, 500);
       }
     };
   });
 
   Workshop.register('focus', () => {
     const minutes = [25, 5];
-    let phase = 0, sessions = 0, state = 'ready', elapsed = 0, since = 0;
+    let phase = 0, sessions = 0, state = 'ready', elapsed = 0, since = 0, undo, notice = '';
     const length = () => minutes[phase] * 60000;
 
     function reset(next) {
@@ -974,6 +1018,7 @@ const Workshop = (() => {
       // Wait at the boundary so an unattended screen never earns extra sessions.
       if (elapsed >= length()) {
         if (!phase) sessions++;
+        notice = phase ? 'Break complete' : 'Focus complete';
         reset(1-phase);
       }
     }
@@ -1023,14 +1068,26 @@ const Workshop = (() => {
     return {
       key(k, now) {
         advance(now);
+        if (undo && k === 'left') {
+          ({phase,elapsed} = undo);
+          state = 'paused';
+          undo = null;
+          notice = '';
+          return;
+        }
+        undo = null;
         if (k === 'ok') {
           state = state === 'running' ? 'paused' : 'running';
+          notice = '';
           since = now;
         } else if (state === 'ready') {
           const i = k === 'up' || k === 'down' ? 0 : 1;
           minutes[i] = clamp(minutes[i] + (k === 'up' || k === 'right' ? 1 : -1), 1, i ? 30 : 90);
-        } else if (k === 'right') reset(1-phase);
-        else if (k === 'left' && state === 'paused') reset(phase);
+        } else if (k === 'right' || (k === 'left' && state === 'paused')) {
+          undo = {phase,elapsed};
+          notice = (phase ? 'Break' : 'Focus')+(k === 'right' ? ' skipped' : ' reset');
+          reset(k === 'right' ? 1-phase : phase);
+        }
       },
       draw(g, now) {
         advance(now);
@@ -1046,8 +1103,9 @@ const Workshop = (() => {
         text(g, 'Focus  '+minutes[0]+' min', 508, 292, 25, mint);
         text(g, 'Break  '+minutes[1]+' min', 1084, 292, 25, peach, 600, 'right');
         text(g, 'Completed sessions  '+sessions, 508, 346, 24, mist);
+        if (notice) text(g,notice,1084,346,23,accent,700,'right');
         rect(g, 0, 388, 1120, 64, '#243347');
-        const hint = state === 'ready' ? '↑ ↓  Focus minutes       ← →  Break minutes       OK  Start '+(phase ? 'break' : 'focus')
+        const hint = state === 'ready' ? (undo ? '←  Undo       ↑ ↓  Focus       →  Longer break' : '↑ ↓  Focus minutes       ← →  Break minutes')+'       OK  Start '+(phase ? 'break' : 'focus')
           : state === 'paused' ? '←  Reset       →  Skip       OK  Resume' : '→  Skip       OK  Pause';
         text(g, hint, 560, 420, 24, paper, 600, 'center');
       }
@@ -1069,8 +1127,8 @@ const Workshop = (() => {
       return best >= target && scores.lastIndexOf(best) === leader ? leader : -1;
     }
     const rows = ['Undo', 'Teams', 'Play to', 'Team name', 'Jersey color', 'New game', 'Resume'];
-    function remember() {
-      history.push({active, scores:teams.map(t => t.score)});
+    function remember(reset = false) {
+      history.push({active, scores:teams.map(t => t.score), reset});
     }
     function edit(k) {
       const t = teams[active];
@@ -1082,7 +1140,7 @@ const Workshop = (() => {
           teams.forEach((team,i) => team.score = last.scores[i]);
           active = Math.min(count-1,last.active);
         } else if (menu === 5 && teams.some(team => team.score)) {
-          remember();
+          remember(true);
           teams.forEach(team => team.score = 0);
           active = 0;
         }
@@ -1133,8 +1191,13 @@ const Workshop = (() => {
           text(g,'›',1090,y,32,peach);
         }
       });
-      const action = menu === 0 && history.length ? 'Undo' : menu === 5 ? 'Reset scores' : 'Return';
-      text(g,'↑ ↓  Choose       ← →  Adjust       OK  '+action,560,422,24,paper,600,'center');
+      const last = history[history.length-1];
+      let action = 'Return';
+      if (menu === 0 && last) {
+        action = last.reset ? 'Restore previous game' : 'Restore '+names[teams[last.active].name]+' to '+last.scores[last.active];
+      } else if (menu === 5) action = 'Reset all scores';
+      const adjust = menu >= 1 && menu <= 4 ? '← →  Adjust       ' : '';
+      text(g,'↑ ↓  Choose       '+adjust+'OK  '+action,560,422,24,paper,600,'center');
     }
     return {
       static: true,
@@ -1171,7 +1234,8 @@ const Workshop = (() => {
             text(g,win===i ? 'WINNER' : 'SELECTED',cx,347,19,ink,800,'center');
           }
         }
-        text(g,'← →  Team      '+(win<0 ? '↑  Add      ' : '')+'↓  Subtract      OK  Undo / setup',560,420,24,paper,600,'center');
+        const hint = win < 0 ? '↑  Add      ↓  Subtract      OK  Undo / setup' : '↓  Subtract      OK  Undo / new game';
+        text(g,'← →  Team      '+hint,560,420,24,paper,600,'center');
       }
     };
   });
@@ -1186,7 +1250,13 @@ const Workshop = (() => {
     const presets = [
       ['Clouds',5,60,24,5], ['Street',1,10,30,3], ['Night sky',30,360,25,24], ['Seedling',600,10080,24,2]
     ];
-    let row = 0, preset = 0, values = presets[0].slice(1), custom = false;
+    let row = 0, preset = 0, values = presets[0].slice(1), saved;
+    const custom = () => preset === presets.length || values.some((v,i) => v !== presets[preset][i+1]);
+    // Keep one custom plan in the rotation while comparing the presets.
+    function next() {
+      if (preset < presets.length-1) return preset+1;
+      return saved && !custom() ? presets.length : 0;
+    }
     function landscape(g, interval) {
       rect(g,0,0,536,261,'#0c1421',18);
       const night = preset === 2, sunset = night ? '#b675a9' : '#ffae73';
@@ -1218,14 +1288,14 @@ const Workshop = (() => {
       static: true,
       key(k) {
         if (k === 'ok') {
-          preset = wrap(preset+1,presets.length);
-          values = presets[preset].slice(1);
-          custom = false;
+          const index = next();
+          if (custom()) saved = values;
+          preset = index;
+          values = preset === presets.length ? saved.slice() : presets[preset].slice(1);
         } else if (k === 'up' || k === 'down') row = wrap(row+(k === 'up' ? -1 : 1),4);
         else {
           const list = choices[row];
           values[row] = list[clamp(list.indexOf(values[row])+(k === 'right' ? 1 : -1),0,list.length-1)];
-          custom = values.some((v,i) => v !== presets[preset][i+1]);
         }
       },
       draw(g) {
@@ -1235,7 +1305,7 @@ const Workshop = (() => {
         const storage = bytesMB >= 1000 ? (bytesMB/1000)+' GB' : bytesMB+' MB';
         const clip = (frames/fps).toFixed(2)+' s';
         landscape(g,interval);
-        text(g,custom ? 'Custom' : presets[preset][0],574,28,30,peach,750);
+        text(g,custom() ? 'Custom' : presets[preset][0],574,28,30,peach,750);
         text(g,'Plan only · no camera control',1102,28,20,mist,500,'right');
         const duration = minutes%60 ? minutes+' min' : minutes/60+' h';
         const labels = ['Interval','Shoot time','Playback','File size'];
@@ -1246,8 +1316,8 @@ const Workshop = (() => {
           text(g,label,576,y,24,i === row ? mint : paper);
           text(g,units[i],945,y,24,paper,650,'center');
           if (i === row) {
-            text(g,'‹',810,y,32,peach);
-            text(g,'›',1082,y,32,peach);
+            if (values[i] > choices[i][0]) text(g,'‹',810,y,32,peach);
+            if (values[i] < choices[i][choices[i].length-1]) text(g,'›',1082,y,32,peach);
           }
         });
         rect(g,0,276,1120,92,'#243347',16);
@@ -1257,9 +1327,10 @@ const Workshop = (() => {
           text(g,label,x,300,18,mist,700,'center');
           text(g,value,x,339,34,mint,750,'center');
         });
-        text(g,frames === 1 ? 'Only one frame. Shorten the interval or extend the shoot.' : 'First shot at 0 s. Stop before the end time. Storage uses decimal MB and GB.',
-          560,390,19,frames === 1 ? peach : mist,500,'center');
-        text(g,'↑ ↓  Field       ← →  Adjust       OK  Next preset',560,429,24,paper,600,'center');
+        text(g,frames === 1 ? 'Only one frame. Shorten the interval or extend the shoot.' : 'First shot at 0 s. End time excluded. Storage uses decimal units.',
+          560,390,21,frames === 1 ? peach : mist,500,'center');
+        const nextName = next() === presets.length ? 'Custom' : presets[next()][0];
+        text(g,'↑ ↓  Field       ← →  Adjust       OK  Next preset · '+nextName,560,429,24,paper,600,'center');
       }
     };
   });
@@ -1332,7 +1403,7 @@ const Workshop = (() => {
     }
     function reset() {
       tiles = [...boards[stage][3].replaceAll(' ', '')].map(c => ports[c]);
-      turns = 0;
+      turns = [];
       trace();
       const firstTurn = boards[stage][4];
       x = firstTurn%5;
@@ -1351,7 +1422,13 @@ const Workshop = (() => {
           if (y === 4) return reset();
           const i = y*5 + x;
           tiles[i] = ((tiles[i]<<1) & 15) | (tiles[i]>>3);
-          turns++;
+          turns.push(i);
+          trace();
+        } else if (y === 4 && k === 'left' && turns.length) {
+          const i = turns.pop();
+          tiles[i] = (tiles[i]>>1) | ((tiles[i]&1)<<3);
+          x = i%5;
+          y = Math.floor(i/5);
           trace();
         } else {
           const d = keys.indexOf(k);
@@ -1397,19 +1474,20 @@ const Workshop = (() => {
         });
         panel(g, 'CIRCUIT   '+(stage+1)+' / '+boards.length, lit ? 'Lamp online!' : name, mint);
         meter(g, 726, 'LIVE TILES', live.size, mint);
-        meter(g, 909, 'TURNS', turns, gold);
+        meter(g, 909, 'TURNS', turns.length, gold);
         if (lit) {
           note(g,256,'Power reached the lamp.',mint);
           note(g,301,stage === boards.length-1 ? 'All circuits live!' : 'Circuit complete.');
           action(g, advance(stage,boards,'circuit'),mint);
         } else if (y === 4) {
-          note(g,255,'Reset this circuit?',gold);
-          note(g,300,'Up   Return to the grid');
-          action(g,'OK   Reset circuit',gold);
+          note(g,242,'Up   Return to grid',white);
+          note(g,280,turns.length ? 'Left   Undo last turn' : 'No turns to undo',mint);
+          note(g,322,'Reset clears all turns.');
+          action(g,'OK   Reset circuit',coral);
         } else {
           note(g,239,'Join the bolt to the bulb.',white);
-          note(g,278,'D-pad   Move the frame');
-          note(g,319,'Down past grid   Reset',mist,21);
+          note(g,278,'D-pad   Select a tile');
+          note(g,319,'Below grid   Undo / reset',mist,22);
           action(g,'OK   Turn clockwise',gold);
         }
       }
@@ -1465,13 +1543,19 @@ const Workshop = (() => {
       ]]
     ];
     const steps = [-9,1,9,-1];
-    let level = 0, board, robot, crates, history, facing, menu, message;
+    let level = 0, board, robot, crates, history, facing, menu, message, reachable;
     const docked = () => crates.filter(i => board[i] === '.').length;
     const shipped = () => docked() === crates.length;
     function load() {
       board = bays[level][1].join('');
       robot = board.indexOf('@');
       crates = [...board].flatMap((c,i) => c === '$' ? [i] : []);
+      // Trace pushes backwards from every pad, ignoring movable obstacles.
+      // A crate outside this set is stuck even if it isn't in a corner.
+      reachable = new Set([...board].flatMap((c,i) => c === '.' ? [i] : []));
+      for (const pad of reachable) for (const step of steps) {
+        if (board[pad-step] !== '#' && board[pad-2*step] !== '#') reachable.add(pad-step);
+      }
       history = [];
       facing = 1;
       menu = -1;
@@ -1494,9 +1578,8 @@ const Workshop = (() => {
       if (box >= 0) {
         crates = crates.slice();
         crates[box] = dest;
-        if (board[dest] === '.') message = 'Special delivery!';
-        else if ([1,-1].some(h => board[dest+h] === '#') &&
-                 [9,-9].some(v => board[dest+v] === '#')) message = 'Box stuck! OK to undo.';
+        if (board[dest] === '.') message = 'Crate docked!';
+        else if (!reachable.has(dest)) message = 'Crate stuck! OK twice to undo.';
       }
       robot = next;
     }
@@ -1573,18 +1656,19 @@ const Workshop = (() => {
         meter(g,909,'MOVES',history.length,gold);
         if (shipped()) {
           note(g,255,level === bays.length-1 ? 'Warehouse cleared!' : 'All crates on their pads.',mint);
-          note(g,302,'Time for a battery break.');
+          note(g,302,'Solved in '+history.length+' moves.');
           action(g,advance(level,bays,'bay'),mint);
         } else if (menu >= 0) {
-          note(g,242,'Left / Right   Choose');
+          note(g,242,menu ? '← →   Switch to undo' : '← →   Switch to reset');
           note(g,278,'Up / Down   Cancel');
           note(g,322,menu ? 'Reset the whole bay?' : 'Take back one step?',white);
-          action(g,menu ? 'OK   Reset bay' : 'OK   Undo move',gold);
+          action(g,menu ? 'OK   Reset bay' : 'OK   Undo move',menu ? coral : gold);
         } else {
           note(g,241,'Push crates onto mint pads.',white);
-          note(g,280,'D-pad   Walk or push');
-          note(g,320,message || 'One crate at a time.',message ? gold : mist,21);
-          action(g,'OK   Undo / reset',coral);
+          note(g,280,history.length ? 'D-pad   Walk or push' : 'Walk into a crate to push.');
+          note(g,320,message || 'One crate at a time.',message ? gold : mist,22);
+          if (history.length) action(g,'OK   Undo / reset',coral);
+          else action(g,'D-pad   Move robot',gold);
         }
       }
     };
@@ -1608,6 +1692,19 @@ const Workshop = (() => {
     launch();
     const px = n => 51+54*n, py = n => 40+39*n;
     const onPad = n => n === pad || n === pad+1;
+    function outcome(col,row,drift,fall) {
+      if (col < 0 || col >= 12 || row < 0) return 'Off course';
+      if (row < 9) return '';
+      if (!onPad(col)) return 'Missed pad';
+      if (drift) return 'Sideways skid';
+      return fall > 2 ? 'Hard landing' : 'Touchdown!';
+    }
+    const advice = {
+      'Off course': 'Stay inside the dotted grid.',
+      'Missed pad': 'Aim for the two mint columns.',
+      'Sideways skid': 'Down stops sideways drift.',
+      'Hard landing': 'Up slows your fall by 1.'
+    };
     return {
       static: true,
       key(k) {
@@ -1627,13 +1724,7 @@ const Workshop = (() => {
         vy += k === 'up' ? -1 : 1;
         x += vx;
         y += vy;
-        if (x < 0 || x >= 12 || y < 0) result = 'Off course';
-        else if (y >= 9) {
-          if (!onPad(x)) result = 'Missed pad';
-          else if (vx) result = 'Sideways skid';
-          else if (vy > 2) result = 'Hard landing';
-          else result = 'Touchdown!';
-        }
+        result = outcome(x,y,vx,vy);
       },
       draw(g) {
         const won = result === 'Touchdown!';
@@ -1684,17 +1775,18 @@ const Workshop = (() => {
         const drift = vx ? Math.abs(vx)+(vx<0 ? ' left' : ' right') : '0';
         meter(g,726,'DRIFT',drift,vx ? gold : mint);
         meter(g,909,'FALL',vy,vy>2 ? coral : mint);
-        note(g,229,'Fuel   '+fuel+' / '+sites[stage][5]+'     •     Turn '+(track.length+1),fuel ? blue : coral,21);
+        note(g,229,'Fuel   '+fuel+' / '+sites[stage][5]+'     •     Turn '+(result ? track.length : track.length+1),fuel ? blue : coral,21);
         if (result) {
-          note(g,270,won ? 'Safe on the mint pad!' : 'Aim for the mint pad.',won ? mint : gold);
+          note(g,270,won ? 'Safe on the mint pad!' : advice[result],won ? mint : gold);
           note(g,313,won ? 'Fuel saved   '+fuel : 'Drift 0   •   Fall 1 or 2');
           action(g,won ? advance(stage,sites,'site') : 'OK   Retry site',won ? mint : coral);
         } else {
           note(g,266,'Mint pad: drift 0, fall 1 or 2',mint,22);
           note(g,299,fuel ? 'Left / Right   Drift −1 / +1' : 'Fuel empty. Coast only.',white,21);
           if (fuel) note(g,331,'Up   Fall −1     Down   Stop drift',white,21);
-          action(g,'OK   Coast  •  Fall +1',gold);
-          text(g,'Ring = coast  •  Gravity +1 except on Up  •  D-pad costs 1',346,433,18,white,600,'center',610);
+          const coast = outcome(x+vx,y+vy+1,vx,vy+1);
+          action(g,'OK   Coast  •  '+(coast || 'Fall to '+(vy+1)),coast === 'Touchdown!' ? mint : coast ? coral : gold);
+          text(g,'Ring = coast   •   Fall +1 unless ↑   •   D-pad costs 1 fuel',346,432,21,white,600,'center',610);
         }
       }
     };
@@ -1723,12 +1815,20 @@ const Workshop = (() => {
       }
       return claim;
     }
-    function select() {
+    function nearest(from) {
       const choices = cells.map((_,i)=>i).filter(legal);
-      const distance = i => Math.abs(i%7-anchors[player]%7) +
-        Math.abs(Math.floor(i/7)-Math.floor(anchors[player]/7));
-      cursor = choices.sort((a,b)=>distance(a)-distance(b) || (player ? b-a : a-b))[0];
-      return choices.length > 0;
+      const distance = i => Math.abs(i%7-from%7) +
+        Math.abs(Math.floor(i/7)-Math.floor(from/7));
+      return choices.sort((a,b)=>distance(a)-distance(b) || (player ? b-a : a-b))[0];
+    }
+    function select() {
+      cursor = nearest(anchors[player]);
+      return cursor !== undefined;
+    }
+    function direction() {
+      const target = nearest(cursor);
+      if (target%7 !== cursor%7) return target%7 < cursor%7 ? 'Left' : 'Right';
+      return target < cursor ? 'Up' : 'Down';
     }
     function start() {
       cells = Array(35).fill(-1);
@@ -1818,11 +1918,11 @@ const Workshop = (() => {
           action(g,'OK   Rematch',mint);
         } else {
           panel(g,'REEF   /   TURN '+(turns+1)+' OF 20','Player '+(player+1)+' to plant',color);
-          note(g,235,'D-pad   Pick a ring by yours.',white,22);
+          note(g,235,canPlay ? 'D-pad   Choose a ring' : cells[cursor] === -1 ? 'Grow beside your own tiles.' : 'Tile already taken.',white,22);
           note(g,271,'Tile 1 pt   •   Gold pearl 3 pts',gold,21);
-          note(g,306,'Bridge a gap of 1 for a free tile.',mist,21);
-          note(g,337,'Pass after planting. High score wins.',mist,19);
-          action(g,canPlay ? 'OK   Plant   +'+claim.reduce((s,i)=>s+value(i),0) : 'OK   Needs a ring',canPlay ? color : mist);
+          note(g,306,claim.length > 1 ? 'Bonus! Gap fills for free.' : 'Bridge a gap to fill it.',claim.length > 1 ? mint : mist,22);
+          note(g,337,'Pass the remote after planting.',mist,21);
+          action(g,canPlay ? 'OK   Plant   +'+claim.reduce((s,i)=>s+value(i),0) : 'Needs a ring   •   Move '+direction(),canPlay ? color : gold);
         }
         meter(g,726,'P1   CORAL',scores[0],coral);
         meter(g,909,'P2   BLOOM',scores[1],blue);
