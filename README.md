@@ -48,8 +48,10 @@ Use Node 22.12+ and the pinned phone lockfile. Run the following in a clean chec
 
 ```sh
 (cd web/phone && npm ci --ignore-scripts && npx playwright install chromium)
-node --test tests/*.test.mjs web/tv/tv.test.mjs web/phone/phone.test.mjs
+node tests/verify.mjs
 ```
+
+[Feature acceptance guide](tests/README.md) · Add a user interaction and an observable result for each requested change. Every bundled app must have a passing interaction test. Pages checks the staged receiver before deployment.
 
 Pull requests run this same suite with the GitHub-hosted Chrome version recorded in the job log. To reproduce that path with an installed Chrome, set `BROWSER_CHANNEL=chrome` on the test command. Deployments and runners without Chrome use Playwright’s pinned Chromium headless shell.
 

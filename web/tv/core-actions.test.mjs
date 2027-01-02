@@ -45,6 +45,7 @@ async function open(t,index,name,board = 'esp32-s2') {
   for (let i=0;i<index;i++) await input('right');
   const card = await state();
   assert.equal(card.screen,'discover');
+  assert.ok(t.name.startsWith('[app:'+card.appId+']'), 'Acceptance test opened the wrong app');
   assert.equal(await page.locator('.card:focus .name').innerText(),name);
   await input('ok');
   await page.locator('.stage').waitFor();
@@ -65,7 +66,7 @@ async function open(t,index,name,board = 'esp32-s2') {
   return {page,send,input,state,body,expectRequest,leave};
 }
 
-test('Signal Viewer requests Wi-Fi and plots counts and peak RSSI',async t => {
+test('[app:io.github.gl0wa.signal] Signal Viewer requests Wi-Fi and plots counts and peak RSSI',async t => {
   const {page,input,send,body,expectRequest,leave} = await open(t,2,'Signal Viewer');
   await input('ok');
   await expectRequest('scan',{band:'wifi'});
@@ -81,7 +82,7 @@ test('Signal Viewer requests Wi-Fi and plots counts and peak RSSI',async t => {
   await leave();
 });
 
-test('Sub-GHz Monitor requests a reading and shows frequency and signal history',async t => {
+test('[app:io.github.gl0wa.subghz] Sub-GHz Monitor requests a reading and shows frequency and signal history',async t => {
   const {page,input,send,body,expectRequest,leave} = await open(t,3,'Sub-GHz Monitor');
   for (const rssi of [-87,-65]) {
     await input('ok');
@@ -95,7 +96,7 @@ test('Sub-GHz Monitor requests a reading and shows frequency and signal history'
   await leave();
 });
 
-test('SD MP3 Player browses, plays the selected ID, pauses, seeks and closes',async t => {
+test('[app:io.github.gl0wa.player] SD MP3 Player browses, plays the selected ID, pauses, seeks and closes',async t => {
   const {page,input,send,body,expectRequest,leave} = await open(t,1,'SD MP3 Player');
   await input('ok');
   const seq = await expectRequest('music',{command:'list',page:0});
@@ -125,7 +126,7 @@ test('SD MP3 Player browses, plays the selected ID, pauses, seeks and closes',as
   await leave(['player',{command:'stop',id:'sd'}],['music',{command:'close'}]);
 });
 
-test('Controller Hub pairs P2, displays pad input and returns from Star Chase',async t => {
+test('[app:io.github.gl0wa.controller] Controller Hub pairs P2, displays pad input and returns from Star Chase',async t => {
   const {page,input,send,body,state,expectRequest,leave} = await open(t,0,'Controller Hub','esp32-s3');
   await input('right ok');
   assert.deepEqual(await page.evaluate(() => requests),[]);
@@ -147,7 +148,7 @@ test('Controller Hub pairs P2, displays pad input and returns from Star Chase',a
   await leave();
 });
 
-test('Dice Roller records successive d6 results newest first',async t => {
+test('[app:io.github.gl0wa.dice] Dice Roller records successive d6 results newest first',async t => {
   const {page,input,body,leave} = await open(t,4,'Dice Roller');
   const history = [];
   for (let i=1;i<=3;i++) {

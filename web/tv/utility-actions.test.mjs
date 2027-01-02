@@ -111,7 +111,7 @@ test('hybrid Workshop utilities respond to remote input and return to their card
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL});
   t.after(() => browser.close());
   for (const [slug,steps] of Object.entries(actions)) {
-    await t.test(slug,async t => {
+    await t.test('[app:io.github.gl0wa.workshop.'+slug+']',async t => {
       const page = await browser.newPage({offline:true,viewport:{width:1280,height:720}});
       t.after(() => page.close());
       page.setDefaultTimeout(5000);
