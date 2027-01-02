@@ -311,3 +311,22 @@ test('owner disconnect closes playback, clears pending receipts and relists on r
   assert.equal(await cards.count(),1);
   assert.match(await body(),/Dice Roller/);
 });
+
+test('S2 guidance keeps sampling in TV remote and hides unavailable board pairing',async t => {
+  const {page,send,input,body,cards} = await receiver(t);
+  await send(capabilities);
+  await cards.first().click();
+  assert.match(await body(),/ESP32-S2 has no Bluetooth/);
+  assert.equal(await page.locator('#b-pair,#b-forget').count(),0);
+  await input('back back');
+  for (const n of [2,3]) {
+    await cards.nth(n).click();
+    assert.match(await body(),/Press OK on Sample/);
+    await input('ok');
+    if (n === 3) assert.match(await body(),/hold OK in TV remote/);
+    await input('back back');
+  }
+  await send({...capabilities,capabilities:{...capabilities.capabilities,board:'esp32-s3'}});
+  await cards.first().click();
+  assert.equal(await page.locator('#b-pair,#b-forget').count(),2);
+});

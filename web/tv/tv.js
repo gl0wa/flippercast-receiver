@@ -780,7 +780,7 @@
     const pkg = await sdk.verifyPackage(bytes(item.raw), item.release);
     if (ticket !== revision || problems(item).length) return;
     reset('app', back, item);
-    running = openView(pkg, {view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview,gameMode});
+    running = openView(pkg, {view,el,box,title,label,row,button,text,focusOn,notice,back,request,preview,gameMode,hybrid,board:capabilities.board});
     sync();
   }
   function sourceList(target) {
