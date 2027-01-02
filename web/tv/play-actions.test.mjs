@@ -59,7 +59,7 @@ const actions = {
 test('hybrid Workshop actions stay offline and return to the same app',async t => {
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL});
   t.after(() => browser.close());
-  for (const [id,exercise] of Object.entries(actions)) await t.test(id,async t => {
+  for (const [id,exercise] of Object.entries(actions)) await t.test('[app:io.github.gl0wa.workshop.'+id+']',async t => {
     const page = await browser.newPage({offline:true,viewport:{width:1280,height:720}});
     t.after(() => page.close());
     page.setDefaultTimeout(3000);

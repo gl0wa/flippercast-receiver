@@ -25,15 +25,8 @@ jobs:
           else
             npx --no-install playwright install --with-deps --only-shell chromium
           fi
-      - name: Test TV, phone, Studio and protocol
-        run: node --test tests/*.test.mjs web/tv/*.test.mjs workshop/*.test.mjs web/phone/phone.test.mjs
-      - run: |
-          mkdir -p public/studio
-          node web/phone/standalone.mjs public/studio/index.html
-          cp web/index.html web/frame.mjs web/channel.mjs public/
-          mkdir public/tv
-          cp web/tv/*.js web/tv/*.css web/tv/*.png web/tv/index.html web/tv/THIRD_PARTY.txt public/tv/
-          test -z "$(find public -type l)"
+      - name: Verify the staged Cast receiver and all feature tests
+        run: node tests/verify.mjs public
       - uses: actions/upload-pages-artifact@56afc609e74202658d3ffba0e8f6dda462b719fa
         if: github.ref == 'refs/heads/main'
         with:

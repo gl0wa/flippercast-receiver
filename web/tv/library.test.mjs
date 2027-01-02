@@ -36,11 +36,11 @@ async function receiver(t) {
   return {page,hashes,send,input,screen,click,body,read,requests,cards};
 }
 
-test('all 21 bundles open directly, Back shows controls, hardware grants are live',async t => {
-  const {page,send,input,screen,click,body,cards,requests} = await receiver(t);
+test('all bundles open directly, Back shows controls, hardware grants are live',async t => {
+  const {page,send,input,screen,click,body,cards,requests,hashes} = await receiver(t);
   await send(capabilities);
-  assert.equal(await cards.count(),21);
-  for (let i=0;i<21;i++) {
+  assert.equal(await cards.count(),hashes.length);
+  for (let i=0;i<hashes.length;i++) {
     await cards.nth(i).focus();
     assert.match(await page.locator('.info .pill').innerText(),/Open/);
     await input('ok');
@@ -220,7 +220,7 @@ test('imports persist by consent only. Changed permissions require approval and 
 });
 
 test('standalone imports reject forged receipts, metadata, mismatched manifests and excessive storage',async t => {
-  const {page,send,input,click,read,body,cards} = await receiver(t);
+  const {page,send,input,click,read,body,cards,hashes} = await receiver(t);
   const dice = await fixture(page);
   await send({type:'package',raw:dice.raw});
   await click('details');
@@ -248,7 +248,7 @@ test('standalone imports reject forged receipts, metadata, mismatched manifests 
     await page.evaluate(([key,entries]) => localStorage.setItem(key,JSON.stringify(entries)),[castKey,entries]);
     await page.reload();
     assert.match(await body(),/storage unavailable or damaged/i);
-    assert.equal(await cards.count(),21);
+    assert.equal(await cards.count(),hashes.length);
     await click('installed');
     assert.equal(await cards.count(),0);
   }
@@ -295,7 +295,7 @@ test('owner disconnect closes playback, clears pending receipts and relists on r
   assert.equal(await screen(),'app');
   await send({type:'disconnected'});
   assert.equal(await screen(),'discover');
-  assert.equal(await cards.count(),21);
+  assert.equal(await cards.count(),hashes.length);
   assert.equal(await page.locator('.music').count(),0);
   assert.ok(await page.evaluate(() => window.requests.some(r => r.action === 'player' && r.command === 'stop')));
   await send(receipts(1,[hashes[3]]));

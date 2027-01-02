@@ -56,7 +56,8 @@ async function tvHarness(t) {
 
 test('offline TV, hybrid iframe, input, consent and declarative views', async t => {
   const {page,state,send,input,id,click,body,capture} = await tvHarness(t);
-  assert.equal(await page.locator('.card').count(),21);
+  const bundled = await page.evaluate(() => snapshot.flatMap(s => s.catalog.releases).length);
+  assert.equal(await page.locator('.card').count(),bundled);
   assert.match((await state()).appId,/controller$/);
   assert.equal(await page.locator('.info .label').innerText(),'Controller Hub / gl0wa');
   await page.keyboard.press('ArrowRight');
