@@ -7,7 +7,8 @@ import assert from 'node:assert/strict'
 test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (t) => {
   const handlers = new Map()
   const listeners = new Map()
-  const keys = []
+  const keys = [], messages = [], sent = [], custom = {}
+  let disconnect
   let frameworkScript, starts = 0
   const origin = 'https://receiver.invalid'
   const tv = {
@@ -16,7 +17,8 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     contentWindow: {
       postMessage(message, target) {
         assert.equal(target, origin)
-        assert.equal(message.type, 'input')
+        messages.push(message)
+        if (message.type !== 'input') return
         keys.push(message.key)
       },
     },
@@ -31,8 +33,9 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     },
   }
   const receiver = {
-    addCustomMessageListener() {},
-    addEventListener() {},
+    addCustomMessageListener(name,fn) { custom[name] = fn },
+    sendCustomMessage(name,id,data) { sent.push({name,id,data}) },
+    addEventListener(_, fn) { disconnect = fn },
     getPlayerManager: () => player,
     start() { starts++ },
   }
@@ -65,8 +68,27 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
   await import('../web/frame.mjs')
   frameworkScript.onload()
   assert.equal(starts, 1)
+  const name = 'urn:x-cast:org.flippercast.v1'
+  const incoming = data => custom[name]({senderId:'bridge',data:{v:1,...data}})
+  await incoming({type:'hello'})
+  await incoming({type:'capabilities',capabilities:{board:'esp32-s2'}})
+  assert.equal(messages.length,0)
   listeners.get('message')({ source: tv.contentWindow, origin, data: { v: 1, type: 'ready' } })
   assert.equal(tv.hidden, false)
+  assert.equal(messages[0].type,'capabilities')
+  const data = {v:1,type:'request',action:'music',command:'list',seq:7,page:0}
+  const post = (body,source = tv.contentWindow) => listeners.get('message')({source,origin,data:body})
+  post(data,{})
+  post({...data,path:'forbidden'})
+  post(data)
+  assert.deepEqual(sent.filter(e=>e.data.type==='request'),[{name,id:'bridge',data}])
+  await incoming({type:'media',url:'http://10.0.0.5:8788/media/'+'b'.repeat(32)})
+  assert.equal(messages.at(-1).type,'tracks')
+  assert.ok(!JSON.stringify(messages).includes('/media/'))
+  disconnect({senderId:'bridge'})
+  post(data)
+  assert.equal(sent.filter(e=>e.data.type==='request').length,1)
+  assert.ok(messages.some(e=>e.type==='disconnected'))
   assert.equal(handlers.get('PLAY')({}), null)
   assert.equal(handlers.get('PAUSE')({}), null)
   const update = handlers.get('QUEUE_UPDATE')

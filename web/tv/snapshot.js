@@ -198,5 +198,546 @@ const snapshot = [
     "files": {
       "ffc5ce71106a20705468ad908b8b147f67aa3544c3c5b4f1350091d90acd2ed6": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.dice\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Dice Roller\",\n    \"description\": \"Press OK to roll one six-sided die. Press again to reroll.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-dice\",\n    \"license\": \"MIT\",\n    \"category\": \"games\",\n    \"artwork\": {\n      \"glyph\": \"D6\",\n      \"color\": \"#B73C22\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.0.0\",\n    \"sdk\": \"^1.0.0\",\n    \"boards\": [\"any\"],\n    \"modes\": [\"local\", \"hybrid\"],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"action\",\n    \"label\": \"Roll\",\n    \"action\": {\n      \"type\": \"roll\",\n      \"sides\": 6,\n      \"count\": 1\n    }\n  }\n}\n"
     }
+  },
+  {
+    "catalog": {
+      "schemaVersion": "1.0.0",
+      "id": "io.github.gl0wa.workshop",
+      "name": "FlipperCast Workshop",
+      "publisher": "gl0wa",
+      "source": "https://github.com/gl0wa/flippercast-apps",
+      "releases": [
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.relay",
+            "version": "1.0.0",
+            "name": "Glow Grid",
+            "description": "Turn the tracks to bring power back to a tiny lamp. Find a path through each board.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "games",
+            "artwork": {
+              "glyph": "GRID",
+              "color": "#245b79"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "relay.fcp.json",
+          "size": 723,
+          "sha256": "7936056b6fa18455c900920a2ca68c816079324416206b8e0077ca1cff1c1d6b"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.resistor",
+            "version": "1.0.0",
+            "name": "Band Buddy",
+            "description": "Match the four bands on a resistor to read its value and tolerance. Each colour has a name.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "tools",
+            "artwork": {
+              "glyph": "OHM",
+              "color": "#086b6b"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "resistor.fcp.json",
+          "size": 737,
+          "sha256": "a07aa897c427e8d9853c1b7261f3b21384c0c00fbe24ad7a1de5ad9f2d66ec38"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.morse",
+            "version": "1.0.0",
+            "name": "Dot Dash",
+            "description": "Learn Morse one character at a time, then test yourself on letters and numbers. No buzzer needed.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "education",
+            "artwork": {
+              "glyph": "CW",
+              "color": "#934060"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "morse.fcp.json",
+          "size": 738,
+          "sha256": "08686ea9f90d7cb7fecac413bd8accc12858bbb728f54d352018acd91f1a112b"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.pixel",
+            "version": "1.0.0",
+            "name": "Pocket Pixels",
+            "description": "Draw an 8 x 8 sprite with the D-pad. Copy its hex rows into your own projects.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "media",
+            "artwork": {
+              "glyph": "8X8",
+              "color": "#454192"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "pixel.fcp.json",
+          "size": 721,
+          "sha256": "77ab5598c7aedafae48f062c23a5a69b73cbbc6bfa183607eef6fb124d8a7ca8"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.focus",
+            "version": "1.0.0",
+            "name": "Desk Pet",
+            "description": "Set a focus timer and take a break with a tiny companion. Keep the app open to finish a session.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "tools",
+            "artwork": {
+              "glyph": "PET",
+              "color": "#9b492f"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "focus.fcp.json",
+          "size": 734,
+          "sha256": "9c0482d53aea9392e49b474aec8a559556239ec2333f576bb0e90f320eeef45a"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.cargo",
+            "version": "1.0.0",
+            "name": "Crate Shift",
+            "description": "Help a warehouse robot push crates home. Backed into a corner? Undo a move and try again.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "games",
+            "artwork": {
+              "glyph": "BOX",
+              "color": "#465298"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "cargo.fcp.json",
+          "size": 730,
+          "sha256": "feb9b5c80ba000362a64ec6140a7a9de44e04c8f273057f0e22e544739ea1a07"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.led",
+            "version": "1.0.0",
+            "name": "LED Lab",
+            "description": "Pick a supply, LED voltage and target current. Compare the calculated resistor with a standard E12 value.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "tools",
+            "artwork": {
+              "glyph": "LED",
+              "color": "#583283"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "led.fcp.json",
+          "size": 738,
+          "sha256": "db671699da5f0a3c2c78adfb449ae98e52800696671d16ac404156b0138066df"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.antenna",
+            "version": "1.0.0",
+            "name": "Wave Ruler",
+            "description": "See how frequency changes wavelength in free space. Compare full, half and quarter waves.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "education",
+            "artwork": {
+              "glyph": "RF",
+              "color": "#185c87"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "antenna.fcp.json",
+          "size": 736,
+          "sha256": "bd259fc13de691aa7a5298ac07fd51bda09e3d5c5848b989d760f008313a59e9"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.display",
+            "version": "1.0.0",
+            "name": "Screen Check",
+            "description": "Look for lost shadow detail, clipped highlights and stretched shapes. Visual checks only, inside this app.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "media",
+            "artwork": {
+              "glyph": "RGB",
+              "color": "#236e62"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "display.fcp.json",
+          "size": 752,
+          "sha256": "b419de3ae438300e619f59a59f309bdcad6d6319275978b43c5f390a7ed7226d"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.duel",
+            "version": "1.0.0",
+            "name": "Turf Duel",
+            "description": "Pass one remote between two players and fight for territory. Take turns and plan your next move.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "games",
+            "artwork": {
+              "glyph": "VS",
+              "color": "#553579"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "duel.fcp.json",
+          "size": 732,
+          "sha256": "b2c1902a4bb8eaba0eac51612e34b288e9e0f8c1fc5c2c01b480189a52d4413b"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.uart",
+            "version": "1.0.0",
+            "name": "UART Scope",
+            "description": "Build a sample serial frame from a byte, baud rate and parity. Inspect the bits without connecting a board.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "education",
+            "artwork": {
+              "glyph": "TX",
+              "color": "#305899"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "uart.fcp.json",
+          "size": 748,
+          "sha256": "14d6cb501bbab274a213cdcd78b776ed79852132ccd54d3756618ab7fe1f5f63"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.score",
+            "version": "1.0.0",
+            "name": "Sofa Scores",
+            "description": "Keep score for two to four teams. Pick a target and undo accidental points without interrupting play.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "tools",
+            "artwork": {
+              "glyph": "PTS",
+              "color": "#275284"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "score.fcp.json",
+          "size": 742,
+          "sha256": "eb12776d63001339dfdfcf8bde2ef50eb75ed3958dbbeca3e6f8dcb3ed1ccbc5"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.bits",
+            "version": "1.0.0",
+            "name": "Byte Flip",
+            "description": "Flip eight switches and watch the same byte turn into decimal, hex, signed values and ASCII.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "tools",
+            "artwork": {
+              "glyph": "HEX",
+              "color": "#aa4631"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "bits.fcp.json",
+          "size": 729,
+          "sha256": "4aa43d7385b61a41230481e17bd9796937a1a311d4308da4e12f9f611d643133"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.orbit",
+            "version": "1.0.0",
+            "name": "Soft Landing",
+            "description": "Land before the fuel runs out. Take one turn at a time and see what gravity does between burns.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "games",
+            "artwork": {
+              "glyph": "LUNA",
+              "color": "#30285f"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "orbit.fcp.json",
+          "size": 738,
+          "sha256": "8f895d51a34279baf2b64f52b04aa297c1ef31de2929598e2424b5da03e55282"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.lapse",
+            "version": "1.0.0",
+            "name": "Time Fold",
+            "description": "Plan a time-lapse before a shoot. Compare frame counts, storage and final clip length. No camera connection needed.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "media",
+            "artwork": {
+              "glyph": "FPS",
+              "color": "#773e7e"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "lapse.fcp.json",
+          "size": 754,
+          "sha256": "27b74837f33c02c5a5cb1cdfa02fb83329baa2bd70b5a698ea5b9459ea3f3e53"
+        },
+        {
+          "schemaVersion": "1.0.0",
+          "manifest": {
+            "schemaVersion": "1.0.0",
+            "id": "io.github.gl0wa.workshop.logic",
+            "version": "1.0.0",
+            "name": "Gate Garden",
+            "description": "Change the inputs, predict the output and see how a logic gate works. Practise with truth tables.",
+            "author": "gl0wa",
+            "source": "https://github.com/gl0wa/flippercast-apps",
+            "license": "MIT",
+            "category": "education",
+            "artwork": {
+              "glyph": "AND",
+              "color": "#863962"
+            },
+            "entry": "main",
+            "runtime": "^1.1.0",
+            "sdk": "^1.1.0",
+            "boards": [
+              "any"
+            ],
+            "modes": [
+              "local",
+              "hybrid"
+            ],
+            "permissions": []
+          },
+          "path": "logic.fcp.json",
+          "size": 742,
+          "sha256": "8e0732f3825431e123b997cc255bfc918d05ee4c36593c64e42c93db4bfbd13d"
+        }
+      ]
+    },
+    "files": {
+      "7936056b6fa18455c900920a2ca68c816079324416206b8e0077ca1cff1c1d6b": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.relay\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Glow Grid\",\n    \"description\": \"Turn the tracks to bring power back to a tiny lamp. Find a path through each board.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"games\",\n    \"artwork\": {\n      \"glyph\": \"GRID\",\n      \"color\": \"#245b79\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"relay\"\n  }\n}\n",
+      "a07aa897c427e8d9853c1b7261f3b21384c0c00fbe24ad7a1de5ad9f2d66ec38": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.resistor\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Band Buddy\",\n    \"description\": \"Match the four bands on a resistor to read its value and tolerance. Each colour has a name.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"tools\",\n    \"artwork\": {\n      \"glyph\": \"OHM\",\n      \"color\": \"#086b6b\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"resistor\"\n  }\n}\n",
+      "08686ea9f90d7cb7fecac413bd8accc12858bbb728f54d352018acd91f1a112b": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.morse\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Dot Dash\",\n    \"description\": \"Learn Morse one character at a time, then test yourself on letters and numbers. No buzzer needed.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"education\",\n    \"artwork\": {\n      \"glyph\": \"CW\",\n      \"color\": \"#934060\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"morse\"\n  }\n}\n",
+      "77ab5598c7aedafae48f062c23a5a69b73cbbc6bfa183607eef6fb124d8a7ca8": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.pixel\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Pocket Pixels\",\n    \"description\": \"Draw an 8 x 8 sprite with the D-pad. Copy its hex rows into your own projects.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"media\",\n    \"artwork\": {\n      \"glyph\": \"8X8\",\n      \"color\": \"#454192\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"pixel\"\n  }\n}\n",
+      "9c0482d53aea9392e49b474aec8a559556239ec2333f576bb0e90f320eeef45a": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.focus\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Desk Pet\",\n    \"description\": \"Set a focus timer and take a break with a tiny companion. Keep the app open to finish a session.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"tools\",\n    \"artwork\": {\n      \"glyph\": \"PET\",\n      \"color\": \"#9b492f\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"focus\"\n  }\n}\n",
+      "feb9b5c80ba000362a64ec6140a7a9de44e04c8f273057f0e22e544739ea1a07": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.cargo\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Crate Shift\",\n    \"description\": \"Help a warehouse robot push crates home. Backed into a corner? Undo a move and try again.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"games\",\n    \"artwork\": {\n      \"glyph\": \"BOX\",\n      \"color\": \"#465298\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"cargo\"\n  }\n}\n",
+      "db671699da5f0a3c2c78adfb449ae98e52800696671d16ac404156b0138066df": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.led\",\n    \"version\": \"1.0.0\",\n    \"name\": \"LED Lab\",\n    \"description\": \"Pick a supply, LED voltage and target current. Compare the calculated resistor with a standard E12 value.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"tools\",\n    \"artwork\": {\n      \"glyph\": \"LED\",\n      \"color\": \"#583283\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"led\"\n  }\n}\n",
+      "bd259fc13de691aa7a5298ac07fd51bda09e3d5c5848b989d760f008313a59e9": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.antenna\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Wave Ruler\",\n    \"description\": \"See how frequency changes wavelength in free space. Compare full, half and quarter waves.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"education\",\n    \"artwork\": {\n      \"glyph\": \"RF\",\n      \"color\": \"#185c87\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"antenna\"\n  }\n}\n",
+      "b419de3ae438300e619f59a59f309bdcad6d6319275978b43c5f390a7ed7226d": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.display\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Screen Check\",\n    \"description\": \"Look for lost shadow detail, clipped highlights and stretched shapes. Visual checks only, inside this app.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"media\",\n    \"artwork\": {\n      \"glyph\": \"RGB\",\n      \"color\": \"#236e62\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"display\"\n  }\n}\n",
+      "b2c1902a4bb8eaba0eac51612e34b288e9e0f8c1fc5c2c01b480189a52d4413b": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.duel\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Turf Duel\",\n    \"description\": \"Pass one remote between two players and fight for territory. Take turns and plan your next move.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"games\",\n    \"artwork\": {\n      \"glyph\": \"VS\",\n      \"color\": \"#553579\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"duel\"\n  }\n}\n",
+      "14d6cb501bbab274a213cdcd78b776ed79852132ccd54d3756618ab7fe1f5f63": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.uart\",\n    \"version\": \"1.0.0\",\n    \"name\": \"UART Scope\",\n    \"description\": \"Build a sample serial frame from a byte, baud rate and parity. Inspect the bits without connecting a board.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"education\",\n    \"artwork\": {\n      \"glyph\": \"TX\",\n      \"color\": \"#305899\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"uart\"\n  }\n}\n",
+      "eb12776d63001339dfdfcf8bde2ef50eb75ed3958dbbeca3e6f8dcb3ed1ccbc5": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.score\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Sofa Scores\",\n    \"description\": \"Keep score for two to four teams. Pick a target and undo accidental points without interrupting play.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"tools\",\n    \"artwork\": {\n      \"glyph\": \"PTS\",\n      \"color\": \"#275284\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"score\"\n  }\n}\n",
+      "4aa43d7385b61a41230481e17bd9796937a1a311d4308da4e12f9f611d643133": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.bits\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Byte Flip\",\n    \"description\": \"Flip eight switches and watch the same byte turn into decimal, hex, signed values and ASCII.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"tools\",\n    \"artwork\": {\n      \"glyph\": \"HEX\",\n      \"color\": \"#aa4631\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"bits\"\n  }\n}\n",
+      "8f895d51a34279baf2b64f52b04aa297c1ef31de2929598e2424b5da03e55282": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.orbit\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Soft Landing\",\n    \"description\": \"Land before the fuel runs out. Take one turn at a time and see what gravity does between burns.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"games\",\n    \"artwork\": {\n      \"glyph\": \"LUNA\",\n      \"color\": \"#30285f\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"orbit\"\n  }\n}\n",
+      "27b74837f33c02c5a5cb1cdfa02fb83329baa2bd70b5a698ea5b9459ea3f3e53": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.lapse\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Time Fold\",\n    \"description\": \"Plan a time-lapse before a shoot. Compare frame counts, storage and final clip length. No camera connection needed.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"media\",\n    \"artwork\": {\n      \"glyph\": \"FPS\",\n      \"color\": \"#773e7e\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"lapse\"\n  }\n}\n",
+      "8e0732f3825431e123b997cc255bfc918d05ee4c36593c64e42c93db4bfbd13d": "{\n  \"schemaVersion\": \"1.0.0\",\n  \"manifest\": {\n    \"schemaVersion\": \"1.0.0\",\n    \"id\": \"io.github.gl0wa.workshop.logic\",\n    \"version\": \"1.0.0\",\n    \"name\": \"Gate Garden\",\n    \"description\": \"Change the inputs, predict the output and see how a logic gate works. Practise with truth tables.\",\n    \"author\": \"gl0wa\",\n    \"source\": \"https://github.com/gl0wa/flippercast-apps\",\n    \"license\": \"MIT\",\n    \"category\": \"education\",\n    \"artwork\": {\n      \"glyph\": \"AND\",\n      \"color\": \"#863962\"\n    },\n    \"entry\": \"main\",\n    \"runtime\": \"^1.1.0\",\n    \"sdk\": \"^1.1.0\",\n    \"boards\": [\n      \"any\"\n    ],\n    \"modes\": [\n      \"local\",\n      \"hybrid\"\n    ],\n    \"permissions\": []\n  },\n  \"main\": {\n    \"type\": \"workshop\",\n    \"activity\": \"logic\"\n  }\n}\n"
+    }
   }
 ];

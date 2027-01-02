@@ -32,7 +32,7 @@ async function tvHarness(t) {
         onmessage=e=>{if(e.data.type==='ready'){child.hidden=false; child.focus()}};
         child.src='/index.html?mode=hybrid'</script>`});
     }
-    if (url.hostname !== 'tv.invalid' || !/^\/(index\.html|tv\.css|example-[a-z]+\.png|(art|tv|views|sdk|snapshot)\.js)$/.test(url.pathname)) {
+    if (!['tv.invalid','appassets.androidplatform.net'].includes(url.hostname) || !/^\/(index\.html|tv\.css|example-[a-z]+\.png|(art|compat|workshop|tv|views|sdk|snapshot)\.js)$/.test(url.pathname)) {
       failures.push('unexpected request');return route.abort();
     }
     await route.fulfill({body:await readFile(new URL('.'+url.pathname,import.meta.url)),
@@ -56,8 +56,9 @@ async function tvHarness(t) {
 
 test('offline TV, hybrid iframe, input, consent and declarative views', async t => {
   const {page,state,send,input,id,click,body,capture} = await tvHarness(t);
-  assert.equal(await page.locator('.card').count(),5);
+  assert.equal(await page.locator('.card').count(),21);
   assert.match((await state()).appId,/controller$/);
+  assert.equal(await page.locator('.info .label').innerText(),'Controller Hub / gl0wa');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('Enter');
@@ -75,7 +76,7 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await send({type:'signal',band:'wifi',channels:[[35,-1,600]]});
   assert.match(await body(),/-58 dBm/);
   await input('back back right ok');
-  assert.match(await body(),/Missing capability signal.subghz/);
+  assert.match(await body(),/Connect a Flipper that can send Sub-GHz readings/);
   assert.equal(await page.locator('#b-install').count(),0);
   await input('back right ok ok right ok ok ok');
   await capture('action');
@@ -197,7 +198,7 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await click('#b-toggle');
   assert.match(await body(),/Enable/);
   await click('#b-delete');await input('right ok');
-  assert.equal(await page.locator('.sourceRow').count(),2);
+  assert.equal(await page.locator('.sourceRow').count(),3);
   await send({type:'package',package:pkg});
   await input('right ok ok');
   assert.equal((await state()).screen,'app');
@@ -220,27 +221,30 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   assert.equal(await page.locator('.card').count(),64);
   await input(Array(12).fill('down').join(' '));
   assert.equal((await state()).appId,'org.test.app60');
-  assert.ok(await page.evaluate(() => document.querySelector('main').scrollTop > 0));
+  assert.ok(await page.evaluate(() => document.querySelector('.grid').scrollTop > 0));
   await input('ok back');
   assert.equal((await state()).appId,'org.test.app60');
   await page.addInitScript(() => {
     Object.defineProperty(window, 'localStorage', {get() {
       window.triedStorage = true;
-      throw new Error('Forbidden persistence on Cast');
+      throw new Error('TV storage blocked');
     }});
   });
   await page.goto('https://tv.invalid/wrapper');
   const frame = page.frames()[1];
   await frame.waitForSelector('.card:focus',{timeout:2500});
   assert.match(await frame.locator('#mode').innerText(),/Hybrid/);
+  assert.equal(await frame.locator('.info .label').innerText(),'Controller Hub / gl0wa');
   await page.evaluate(() => document.querySelector('iframe').contentWindow.postMessage({v:1,type:'input',key:'right'},location.origin));
   await frame.waitForFunction(() => FlipperCastTV.state().appId?.endsWith('.player'),null,{timeout:2500});
   await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'ok'}));
+  assert.equal(await frame.evaluate(() => FlipperCastTV.state().screen),'app');
+  await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'back'}));
   await frame.locator('#b-install').click();
   await frame.evaluate(async () => {
     for (const key of ['right','ok']) await FlipperCastTV.receive({v:1,type:'input',key});
   });
-  assert.equal(await frame.evaluate(() => Boolean(window.triedStorage)),false);
+  assert.equal(await frame.evaluate(() => Boolean(window.triedStorage)),true);
 });
 
 async function catalogueFixture(page) {
@@ -383,7 +387,7 @@ test('retry requests the exact release, verifies again and survives a failed wri
   await input('right ok');
   assert.equal(await id(),'b-launch');
   await input('back');
-  assert.match(await body(),/No updates or failed installs/);
+  assert.match(await body(),/No updates in your current catalogues/);
   const next = fixture('1.1.0');
   await send({type:'catalog',catalog:next.catalog});
   await input('right ok ok right ok right ok back');
@@ -394,19 +398,19 @@ test('retry requests the exact release, verifies again and survives a failed wri
   await click('#b-toggle');
   await input('back');
   await click('#b-updates');
-  assert.match(await body(),/No updates or failed installs/);
+  assert.match(await body(),/No updates in your current catalogues/);
   await page.reload();
   await click('#b-installed');
   await input('ok');
   assert.match(await body(),/Open v1.0.0/);
 });
 
-test('hybrid bounds retry history, rejects mismatched manifests and loses all changes on reload', async t => {
+test('hybrid bounds retry history, rejects mismatched manifests and falls back when storage is denied', async t => {
   const {page,send,input,click,body} = await tvHarness(t);
   const fixture = await catalogueFixture(page);
   await page.addInitScript(() => Object.defineProperty(window,'localStorage',{get() {
     window.triedStorage = true;
-    throw Error('Forbidden persistence on Cast');
+    throw Error('TV storage blocked');
   }}));
   await page.goto('https://tv.invalid/index.html?mode=hybrid');
   const apps = Array.from({length:9},(_,i) => fixture('1.0.0',{id:'org.test.app' + i,name:'App ' + i}));
@@ -435,11 +439,74 @@ test('hybrid bounds retry history, rejects mismatched manifests and loses all ch
   await send({type:'package',raw:apps[7].raw});
   await input('ok right ok');
   assert.match(await body(),/Open v1.0.0/);
-  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),false);
+  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),true);
   await page.reload();
   await click('#b-updates');
-  assert.match(await body(),/No updates or failed installs/);
+  assert.match(await body(),/No updates in your current catalogues/);
   await click('#b-installed');
   assert.equal(await page.locator('.card').count(),0);
-  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),false);
+  assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),true);
+});
+
+test('first play, safe trial, physical pairing shortcut and mode-specific controls', async t => {
+  const {page, input, click, state, id, body} = await tvHarness(t);
+  await click('#b-Games');
+  assert.equal(await page.locator('.card').count(),6);
+  assert.match(await body(),/Star Chase/);
+  await page.locator('.card').filter({hasText:'Dice Roller'}).click();
+  await click('#b-try');
+  await input('ok');
+  assert.match(await body(),/Recent rolls/);
+  await input('back back');
+  await click('#b-installed');
+  assert.equal(await page.locator('.card').count(),0);
+  await click('#b-guide');
+  assert.match(await body(),/Keyboard/);
+  await input('back');
+  assert.equal(await id(),'b-guide');
+  assert.equal(await page.locator('#b-pair-device').count(),0);
+
+  await page.goto('https://appassets.androidplatform.net/index.html');
+  await page.evaluate(() => {
+    window.eventsSeen = [];
+    addEventListener('flippercast',e => eventsSeen.push(e.detail.type));
+  });
+  await click('#b-pair-device');
+  assert.deepEqual(await page.evaluate(() => eventsSeen.filter(x => x !== 'state')),['pairMenu']);
+  await click('#b-guide');
+  assert.match(await body(),/Compare the codes and approve with the TV remote/);
+  await input('back');
+  await page.locator('.card').first().click();
+  assert.equal(await page.locator('#b-try').count(),0);
+  await input('ok');
+  assert.equal(await id(),'b-cancel');
+  assert.match(await body(),/Press → to choose/);
+  await input('right');
+  assert.match(await body(),/Press OK to confirm/);
+  await input('back');
+  assert.equal((await state()).screen,'details');
+  await page.goto('https://tv.invalid/index.html?mode=hybrid');
+  assert.equal(await page.locator('#b-pair-device').count(),0);
+  await click('#b-guide');
+  assert.match(await body(),/Some Cast TVs only send playback buttons/);
+  assert.doesNotMatch(await body(),/Hold the centre/);
+});
+
+test('hybrid iframe opens all Workshop activities on first OK with remote input',async t=>{
+  const {page}=await tvHarness(t);
+  await page.goto('https://tv.invalid/wrapper');
+  const frame=page.frameLocator('iframe');
+  const cards=frame.locator('.card[id*=".workshop/"]');
+  await cards.first().waitFor();
+  assert.equal(await cards.count(),16);
+  for (let n=0;n<16;n++) {
+    await cards.nth(n).click();
+    const canvas=frame.locator('canvas.activity-screen');
+    await canvas.waitFor();
+    await canvas.evaluate(async el=>{
+      const receiver=el.ownerDocument.defaultView.FlipperCastTV;
+      for(const key of ['right','ok','back','back']) await receiver.receive({v:1,type:'input',player:1,key});
+    });
+    await cards.first().waitFor();
+  }
 });

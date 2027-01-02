@@ -4,6 +4,15 @@
 
 **Development preview.** The same declarative renderer runs in a local Android TV application and an experimental registered Cast frame. No operator service, tracking code or remote package execution. Use only a trusted LAN. [Test evidence and limitations](https://github.com/gl0wa/flippercast/blob/main/docs/results.md).
 
+## Start on a Chromecast
+
+For registered development devices, use **Hybrid Cast**. Your TV needs Chromecast support and internet access for startup. No APK, TV developer settings or phone pairing is required.
+
+1. Open **FlipperCast → Connect to TV** on a provisioned Flipper and select the TV. Keep that launcher open. Use the Flipper arrows, OK and Back.
+2. Select a bundled card and press OK. All 21 views ship in the receiver, including 16 [Workshop activities](https://github.com/gl0wa/flippercast-apps/tree/main/workshop). Hardware data depends on the connected board and any required consent.
+3. Press Back for details and choose **Pin to Flipper**. Wait for the microSD confirmation. Reconnect and check **Installed**.
+4. For music, open **SD MP3 Player → Browse SD** and hold OK on the Flipper when prompted. Search with the on-screen letters and select a title. See [limits and privacy](web/tv/README.md).
+
 ## Try it in a browser
 
 * [TV demo](https://gl0wa.github.io/flippercast-receiver/tv/) opens the catalogue. Choose Controller Hub, install in this browser, confirm, open and select Play Star Chase. Use arrows for P1 and WASD for P2. Try Dice Roller for a one-button app.
@@ -11,7 +20,7 @@
 
 These demos load from GitHub Pages. The standalone editor includes the SDK and styles in one document and blocks network connections. The submission guide opens GitHub only on request. To create your own offline copy from this checkout, run `npm ci --ignore-scripts --prefix web/phone` and `node web/phone/standalone.mjs Studio.html`. Open the resulting file directly in Chrome. For LAN pairing use the app below.
 
-## Local TV and phone
+## Optional offline TV and phone
 
 Build or sideload the [Android TV APK](android/README.md) from [public CI](https://github.com/gl0wa/flippercast-receiver/actions/workflows/android.yml). Start FlipperCast and open the [TV catalogue](web/tv/README.md). Long-press Select or press Menu to pair a [phone](web/phone/README.md). Compare the ticket prefix and confirm on TV. The local HTTP server is unencrypted. Pair only on a trusted isolated network. No Google account, CAF or vendor server is part of the local protocol. The TV OS and WebView are separate vendor dependencies. No silent fallback.
 
@@ -25,7 +34,7 @@ The TV library, launcher SD and phone library have separate lifetimes. Keep expo
 4. On an idle test TV select the display explicitly. Check launch, custom ready reply, focus feedback, Select, Back, media controls, disconnect and resume. Record D-pad and media events separately. Try interrupting a transfer and then restarting. Decline any unexpected replacement. For NOT_FOUND check registration, device identity, propagation and restart before retrying.
 5. The Cast session is ephemeral. Use Flipper input when D-pad events do not arrive. The 4 KiB per-message bound is an application limit. Packages arrive in 300-byte chunks. Verify actual delivery on each device. LAN MP3 is experimental and may be rejected by mixed-content or local-network policy. No relay is available.
 
-**Publication gate.** Review [Cast SDK terms §§3.1–3.5](https://developers.google.com/cast/docs/terms) and the [design checklist](https://developers.google.com/cast/docs/design_checklist). Sections 3.4.1 and 3.4.2 restrict third-party launch and non-SDK senders. A constrained data format alone does not establish approval. Obtain Google's determination before operating a shared public receiver. The development frame has no public availability claim. Hybrid uses CAF playback controls and the platform idle timeout. No hybrid install or session is written to receiver storage. The standalone Android build does not use CAF.
+**Publication gate.** Review [Cast SDK terms §§3.1–3.5](https://developers.google.com/cast/docs/terms) and the [design checklist](https://developers.google.com/cast/docs/design_checklist). Sections 3.4.1 and 3.4.2 restrict third-party launch and non-SDK senders. A constrained data format alone does not establish approval. Obtain Google's determination before operating a shared public receiver. The development frame has no public availability claim. Hybrid uses CAF playback controls and the platform idle timeout. Cast pins are digest records on the Flipper. Explicit imports may use browser storage on that TV. Playback state and SD titles are transient. The standalone Android build does not use CAF.
 
 ## Network and trust
 

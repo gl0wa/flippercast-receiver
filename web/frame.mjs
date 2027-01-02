@@ -1,4 +1,4 @@
-import { Channel, ns, atom, mediaURL } from './channel.mjs'
+import { Channel, ns, atom, mediaURL, sdRequest } from './channel.mjs'
 // Hybrid entry point. The offline Android app opens the renderer directly.
 const tv = document.querySelector('iframe')
 const status = document.querySelector('#status')
@@ -8,6 +8,7 @@ let receiver,
 function send(namespace, id, data) {
   if (receiver && id) receiver.sendCustomMessage(namespace, id, data)
 }
+let pendingCapabilities
 let media,
   player,
   active = false
@@ -19,7 +20,10 @@ function stopAudio() {
 }
 function playback(command, position) {
   if (!player) return
-  if (command === 'stop') return stopAudio()
+  if (command === 'stop') {
+    media = null
+    return stopAudio()
+  }
   if (command === 'pause' && active) return player.pause()
   if (command === 'seek' && active && Number.isFinite(position) && position >= 0)
     return player.seek(position)
@@ -44,6 +48,7 @@ function playback(command, position) {
   })
 }
 function deliver(data) {
+  if (!ready && data.type === 'capabilities') pendingCapabilities = data
   if (data.type === 'media') {
     // Keep the short-lived LAN URL here. The renderer only sees an opaque track ID.
     if (!mediaURL(data.url)) return
@@ -64,6 +69,16 @@ addEventListener('message', (e) => {
     ready = true
     tv.hidden = false
     tv.focus()
+    if (pendingCapabilities) deliver(pendingCapabilities)
+    pendingCapabilities = null
+  }
+  if (e.data.type === 'request' && ['music','library'].includes(e.data.action)) {
+    if (!sdRequest(e.data) || channel.namespace !== ns || !channel.owner) return
+    if (e.data.action === 'music' && e.data.command !== 'list') {
+      media = null
+      stopAudio()
+    }
+    return send(ns, channel.owner, e.data)
   }
   if (e.data.type === 'request' && e.data.action === 'player' && e.data.id === 'sd' && media) {
     playback(e.data.command, e.data.position)
@@ -90,8 +105,9 @@ script.onload = () => {
     receiver.addCustomMessageListener(name, (e) => channel.receive(name, e.senderId, e.data))
   receiver.addEventListener(caf.system.EventType.SENDER_DISCONNECTED, (e) => {
     if (channel.owner === e.senderId) {
+      pendingCapabilities = media = null
       stopAudio()
-      media = null
+      deliver({ v: 1, type: 'disconnected' })
     }
     channel.disconnect(e.senderId)
   })
