@@ -12,15 +12,45 @@ let pendingCapabilities
 let media,
   player,
   active = false
+let localSeek, queueCommands = 0
+function endPlayback() {
+  active = false
+  localSeek = null
+  if (queueCommands) {
+    player.removeSupportedMediaCommands(queueCommands, true)
+    queueCommands = 0
+  }
+}
+function mediaRemote(key) {
+  // CAF needs a synchronous decision before it applies the command. Only
+  // the live SD browser can consume it, never another app or a Cast sender.
+  return active && ready && tv.contentWindow.FlipperCastTV?.mediaRemote?.(key)
+}
+function stepDirection(request) {
+  if (request.relativeTime !== undefined) {
+    const step = request.relativeTime
+    return Number.isFinite(step) && Math.abs(step) <= 30 ? Math.sign(step) : 0
+  }
+  const target = request.currentTime
+  if (!Number.isFinite(target) || target < 0) return 0
+  // Some devices send an absolute position for a skip. Leave timeline
+  // scrubs alone unless they resemble a common step or hit a track edge.
+  const delta = target - player.getCurrentTimeSec()
+  const seconds = Math.abs(delta)
+  const edge = target === 0 || target === player.getDurationSec()
+  if ((edge && seconds <= 30) || [5,10,15,30].some(n => Math.abs(seconds-n) <= 1))
+    return Math.sign(delta)
+  return 0
+}
 function stopAudio() {
   if (active) {
-    active = false
+    endPlayback()
     player.stop()
   }
 }
 function streamFailed() {
   if (!active) return
-  active = false
+  endPlayback()
   deliver({ v: 1, type: 'player', id: 'sd', error: 'LAN stream unavailable' })
 }
 function playback(command, position) {
@@ -30,8 +60,11 @@ function playback(command, position) {
     return stopAudio()
   }
   if (command === 'pause' && active) return player.pause()
-  if (command === 'seek' && active && Number.isFinite(position) && position >= 0)
+  if (command === 'seek' && active && Number.isFinite(position) && position >= 0) {
+    // PlayerManager.seek() also reaches the asynchronous SEEK interceptor.
+    localSeek = {position, expires: Date.now()+2000}
     return player.seek(position)
+  }
   if (command !== 'play' || !media) return
   if (active) return player.play()
   if (Date.now() >= media.expires)
@@ -46,6 +79,12 @@ function playback(command, position) {
   const selected = media
   active = true
   try {
+    if (mediaRemote('hasQueue')) {
+      const flags = messages.Command.QUEUE_NEXT | messages.Command.QUEUE_PREV
+      // Only remove flags we added, preserving the platform defaults.
+      queueCommands = flags & ~player.getSupportedMediaCommands()
+      if (queueCommands) player.addSupportedMediaCommands(queueCommands, true)
+    }
     player.load(request).catch(() => {
       if (media === selected) streamFailed()
     })
@@ -124,7 +163,7 @@ script.onload = () => {
   )
   player.addEventListener(caf.events.EventType.MEDIA_FINISHED, () => {
     if (!active) return
-    active = false
+    endPlayback()
     deliver({ v: 1, type: 'player', id: 'sd', ended: true })
   })
   setInterval(() => {
@@ -144,11 +183,21 @@ script.onload = () => {
     player.setMessageInterceptor(caf.messages.MessageType[key], (request) => {
       // PlayerManager.play() and pause() also use these interceptors. Routing
       // an active command back through the iframe would create a feedback loop.
-      if (active) return request
+      if (active) return mediaRemote('select') ? null : request
       deliver({ v: 1, type: 'input', key: key.toLowerCase() })
       return null
     })
   }
+  player.setMessageInterceptor(caf.messages.MessageType.SEEK, (request) => {
+    if (!active) return request
+    if (localSeek && request.relativeTime === undefined && localSeek.position === request.currentTime &&
+        Date.now() < localSeek.expires) {
+      localSeek = null
+      return request
+    }
+    const step = stepDirection(request)
+    return step && mediaRemote(step > 0 ? 'right' : 'left') ? null : request
+  })
   player.setMessageInterceptor(caf.messages.MessageType.QUEUE_UPDATE, (request) => {
     if (request.jump !== 1 && request.jump !== -1) return request
     deliver({ v: 1, type: 'input', key: request.jump === 1 ? 'next' : 'previous' })

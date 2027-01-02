@@ -16,6 +16,14 @@ The renderer uses relative assets and loads no CAF, web fonts or remote app cont
 
 Cast uses the matching Flipper and bridge builds for pins and browsing. The Flipper stores up to 64 bundled digests. The receiver verifies the corresponding package bytes again before restoring Installed. An updated package with a different digest requires a new pin. Imported apps use separate origin storage with fresh hardware consent. If storage is unavailable or evicted, keep the exported files to reinstall. No track history or audio is stored by this renderer. TV remote key support varies, so use the Flipper for navigation.
 
+## Change songs during playback
+
+The music note marks the current track. The orange highlight marks your selection. Move it while the song keeps playing.
+
+* **Flipper or directional TV remote** — Up and Down browse tracks. Press OK on another title to play it, or on the current title to pause or resume. From the first row, press Up twice to reach playback controls. From the playback controls, Up or Down returns to the list.
+* **TV remote that only sends playback commands** — Try Left or Right to move the highlight. While the orange instruction is visible, the centre button selects that action. After eight seconds without moving, it goes back to play/pause. Move again to select. Choose **Search by title** to enter the letters. Move past Clear or before A to return to the search field.
+* **Seek** — Select **−10 s** or **+10 s** on the playback bar. Cast can report skips as relative seeks or absolute times. A small scrub from another controller that resembles a remote skip can also move the highlight. If your TV handles these keys itself, use the Flipper arrows and OK.
+
 ## Updates, recovery and source history
 
 **Installed** shows the name, category and version you have. Open an app's details and choose **Versions & source**. Move left or right and press OK to inspect the installed, saved or offered release. Each record shows the app author and repository, permissions, size and SHA-256. Catalogue records also show the publisher claim, source ID and repository. New installs keep the catalogue name and bundled or imported origin even after removal. Older installs may show only the source ID. A disabled or removed source stops offering updates. You can still open or restore a compatible installed copy.

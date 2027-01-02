@@ -12,10 +12,14 @@ const framework = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_re
 function fakeCAF() {
   const handlers = {}, interceptors = {}, events = {}
   const session = window.session = { sent: [], pending: [], calls: [], starts: 0 }
+  session.commands = 3
   const player = {
+    getSupportedMediaCommands: () => session.commands,
+    addSupportedMediaCommands(flags) { session.commands |= flags },
+    removeSupportedMediaCommands(flags) { session.commands &= ~flags },
     addEventListener() {},
     setMessageInterceptor(type, handler) {
-      if (!['PLAY','PAUSE','QUEUE_UPDATE','LOAD'].includes(type)) throw Error('Unsupported interceptor ' + type)
+      if (!['PLAY','PAUSE','SEEK','QUEUE_UPDATE','LOAD'].includes(type)) throw Error('Unsupported interceptor ' + type)
       interceptors[type] = handler
     },
     async load(request) {
@@ -28,6 +32,9 @@ function fakeCAF() {
     },
     play() {
       if (interceptors.PLAY({})) { session.calls.push(['play']); session.playing = true }
+    },
+    seek(currentTime) {
+      if (interceptors.SEEK({currentTime})) session.calls.push(['seek',currentTime])
     },
     stop() { session.calls.push(['stop']); session.playing = false },
     getCurrentTimeSec: () => 12,
@@ -47,6 +54,7 @@ function fakeCAF() {
       session.starts++
     }
   }
+  session.remote = (type,fields = {}) => interceptors[type](fields) === null
   session.from = (senderId, data) => handlers['urn:x-cast:org.flippercast.v1']({senderId, data})
   session.disconnect = senderId => events.disconnect({senderId})
   window.cast = { framework: {
@@ -55,8 +63,9 @@ function fakeCAF() {
     system: { EventType: { SENDER_DISCONNECTED:'disconnect' } },
     events: { EventType: { MEDIA_FINISHED:'finished' } },
     messages: {
+      Command: {QUEUE_NEXT:64,QUEUE_PREV:128},
       LoadRequestData: class {}, MediaInformation: class {}, StreamType:{BUFFERED:'BUFFERED'},
-      MessageType: Object.fromEntries(['PLAY','PAUSE','LOAD','QUEUE_NEXT','QUEUE_PREV','QUEUE_UPDATE'].map(k => [k,k]))
+      MessageType: Object.fromEntries(['PLAY','PAUSE','SEEK','LOAD','QUEUE_NEXT','QUEUE_PREV','QUEUE_UPDATE'].map(k => [k,k]))
     }
   }}
 }

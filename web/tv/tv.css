@@ -218,7 +218,7 @@ kbd {font:inherit;font-weight:700;color:#f6f7fb;padding:.12rem .45rem;border:1px
 .music-browser {display:grid;grid-template-columns:31.5% minmax(0,1fr);gap:1.65rem;margin:.8rem 0 .45rem}
 .music-search,.music-list {min-width:0;display:grid;grid-template-rows:2.4rem 1fr;gap:.7rem}
 .music-query,.music-tabs {display:flex;align-items:center;gap:.65rem}
-.music-query {border-bottom:1px solid #617088;white-space:pre;display:block;line-height:2.25rem;
+.music-query {text-align:left;padding:0 .4rem;border-bottom:1px solid #617088;white-space:pre;display:block;line-height:2.25rem;
   font-weight:650;overflow:hidden;text-overflow:ellipsis}
 .music-keys {display:grid;grid-template-columns:repeat(6,1fr);gap:.56rem}
 .music-keys button {padding:0;height:1.74rem;border-radius:.45rem}
@@ -243,6 +243,7 @@ kbd {font:inherit;font-weight:700;color:#f6f7fb;padding:.12rem .45rem;border:1px
 .music-add {width:3.34rem;height:100%;padding:0;font-size:1.5rem;font-weight:500}
 .music-add[aria-pressed=true]:not(:focus) {color:var(--mint);background:#193a3c}
 .music-status {color:var(--muted);font-size:.91rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.music-status.choosing {color:var(--hot);font-weight:680}
 .music-status.warning {color:#ffc479}
 @media (max-aspect-ratio:5/4) {
   .music-welcome {grid-template-columns:32% 1fr;padding:1rem;gap:1.5rem}

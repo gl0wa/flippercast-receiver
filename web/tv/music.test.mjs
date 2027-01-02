@@ -114,11 +114,11 @@ test('queue plays only after media arrives, supports transport, and closes on ex
   await reply('playing');
   assert.equal((await history()).length,2);
   await media();
-  assert.equal(await id(),'b-play');
+  assert.equal(await id(),'b-song0');
   assert.deepEqual(await last(),{v:1,type:'request',action:'player',command:'play',id:'sd'});
   await send({type:'player',id:'sd',playing:true,position:27,duration:32});
   assert.equal(await page.locator('#b-play').innerText(),'Pause');
-  await input('ok right ok');
+  await input('ok up up right ok');
   assert.deepEqual((await history()).slice(-2).map(x => [x.command,x.position]),[['pause',undefined],['seek',32]]);
   await input('next');
   assert.equal((await last()).id,71);
@@ -271,4 +271,85 @@ test('slow paging respects new focus and long titles and queries stay on one scr
   assert.ok(await page.locator('.music-query').evaluate(el =>
     el.scrollLeft > 0 && el.scrollLeft+el.clientWidth >= el.scrollWidth-1));
   assert.equal(await page.locator('.music-song').count(),1);
+});
+
+test('browse during playback, switch with OK, and return from the transport to the current title',async t => {
+  const {page,input,id,list,media,send,last,history} = await player(t);
+  await input('ok');
+  await list(0,first,true);
+  await input('down ok');
+  await media();
+  const tick = {type:'player',id:'sd',playing:true,position:23,duration:90};
+  await send(tick);
+  assert.equal(await id(),'b-song1');
+  await input('down');
+  await send({...tick,position:24});
+  assert.equal(await id(),'b-song2');
+  assert.equal(await page.locator('#b-song1').getAttribute('aria-current'),'true');
+  assert.equal((await history()).length,3);
+  await input('ok');
+  assert.equal((await last()).id,71);
+  await media();
+  await send(tick);
+  await input('up up up up');
+  assert.equal(await id(),'b-play');
+  await input('down');
+  assert.equal(await id(),'b-song2');
+  await input('down down');
+  assert.equal((await last()).page,1);
+  await list(1,[{id:5,title:'Five'}]);
+  assert.equal(await id(),'b-song0');
+  await send(tick);
+  assert.equal(await page.locator('.music-bar .name').innerText(),'City');
+  assert.equal((await last()).command,'list');
+  await input('ok');
+  assert.equal((await last()).id,5);
+});
+
+test('media-only selection expires and cannot intercept a later pause or a Flipper action',async t => {
+  const {page,input,id,list,media,send,history} = await player(t);
+  const remote = key => page.evaluate(k => FlipperCastTV.mediaRemote(k),key);
+  await input('ok');
+  await list(0,first);
+  await input('ok');
+  await media();
+  await send({type:'player',id:'sd',playing:true,position:12,duration:60});
+  assert.equal(await remote('right'),true);
+  assert.equal(await id(),'b-song1');
+  await page.clock.fastForward(8100);
+  assert.equal(await remote('select'),false);
+  assert.equal(await remote('right'),true);
+  await input('up');
+  assert.equal(await remote('select'),false);
+  assert.equal((await history()).length,3);
+  for (const [width,height] of [[1280,720],[1920,1080],[1024,768]]) {
+    await page.setViewportSize({width,height});
+    assert.ok(await page.locator('.music-status').evaluate(el => el.scrollWidth <= el.clientWidth+1));
+  }
+});
+
+test('two directions and a centre button reach the entire SD browser while paused',async t => {
+  const {page,input,list,media,send,history} = await player(t);
+  await input('ok');
+  await list(0,first,true);
+  await input('ok');
+  await media();
+  await send({type:'player',id:'sd',playing:false,position:12,duration:60});
+  const missing = await page.evaluate(() => {
+    const seen = new Set();
+    const step = FlipperCastTV.mediaRemote;
+    for (let i=0;i<80;i++) {
+      const current = document.activeElement;
+      // We visit Search twice, once to enter the keyboard and once to leave.
+      if (seen.has(current) && current.id !== 'b-search') break;
+      const enter = current.id === 'b-search' && !seen.has(current);
+      seen.add(current);
+      if (enter) step('select');
+      else step('right');
+    }
+    return [...document.querySelectorAll('.music button:not([aria-disabled=true])')]
+      .filter(el => !seen.has(el)).map(el => el.id);
+  });
+  assert.deepEqual(missing,[]);
+  assert.equal((await history()).length,3);
 });
