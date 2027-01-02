@@ -18,6 +18,11 @@ function stopAudio() {
     player.stop()
   }
 }
+function streamFailed() {
+  if (!active) return
+  active = false
+  deliver({ v: 1, type: 'player', id: 'sd', error: 'LAN stream unavailable' })
+}
 function playback(command, position) {
   if (!player) return
   if (command === 'stop') {
@@ -29,8 +34,8 @@ function playback(command, position) {
     return player.seek(position)
   if (command !== 'play' || !media) return
   if (active) return player.play()
-  const failed = () => deliver({ v: 1, type: 'player', id: 'sd', error: 'LAN stream unavailable' })
-  if (Date.now() >= media.expires) return failed()
+  if (Date.now() >= media.expires)
+    return deliver({ v: 1, type: 'player', id: 'sd', error: 'Select the track again' })
   const messages = cast.framework.messages
   const request = new messages.LoadRequestData()
   request.media = new messages.MediaInformation()
@@ -40,12 +45,13 @@ function playback(command, position) {
   request.autoplay = true
   const selected = media
   active = true
-  player.load(request).catch(() => {
-    if (media === selected && active) {
-      active = false
-      failed()
-    }
-  })
+  try {
+    player.load(request).catch(() => {
+      if (media === selected) streamFailed()
+    })
+  } catch {
+    streamFailed()
+  }
 }
 function deliver(data) {
   if (!ready && data.type === 'capabilities') pendingCapabilities = data
@@ -146,6 +152,12 @@ script.onload = () => {
     return null
   })
   const options = new caf.CastReceiverOptions()
+  // The renderer lives in a sandboxed iframe. Only this top-level media
+  // element can receive the short-lived URL from the owned Cast sender.
+  options.mediaElement = document.querySelector('audio.castMediaElement')
+  options.mediaElement.addEventListener('error', () => {
+    if (media && options.mediaElement.currentSrc === media.url) streamFailed()
+  })
   options.disableIdleTimeout = false
   receiver.start(options)
   status.textContent =

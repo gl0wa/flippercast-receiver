@@ -1,4 +1,5 @@
 import test from 'node:test'
+import {readFileSync} from 'node:fs'
 import assert from 'node:assert/strict'
 
 // CAF defines NEXT/PREV as messages, but only accepts QUEUE_UPDATE for
@@ -23,7 +24,13 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
       },
     },
   }
+  const html = readFileSync(new URL('../web/index.html',import.meta.url),'utf8')
+  assert.match(html, /<audio class="castMediaElement" preload="none" hidden><\/audio>/)
+  const audio = {addEventListener() {}}
+  let loaded, stopped = 0
   const player = {
+    load(request) { loaded = request; return Promise.resolve() },
+    stop() { stopped++ },
     addEventListener() {},
     setMessageInterceptor(type, handler) {
       if (!['PLAY', 'PAUSE', 'QUEUE_UPDATE', 'LOAD'].includes(type)) {
@@ -37,13 +44,13 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     sendCustomMessage(name,id,data) { sent.push({name,id,data}) },
     addEventListener(_, fn) { disconnect = fn },
     getPlayerManager: () => player,
-    start() { starts++ },
+    start(options) { assert.equal(options.mediaElement,audio); starts++ },
   }
   const types = ['PLAY', 'PAUSE', 'LOAD', 'QUEUE_NEXT', 'QUEUE_PREV', 'QUEUE_UPDATE']
   const globals = {
     location: { origin },
     document: {
-      querySelector: (selector) => selector === 'iframe' ? tv : {},
+      querySelector: (selector) => selector === 'iframe' ? tv : selector === 'audio.castMediaElement' ? audio : {},
       createElement: () => ({}),
       head: { append(script) { frameworkScript = script } },
     },
@@ -52,7 +59,7 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
     cast: { framework: {
       CastReceiverContext: { getInstance: () => receiver },
       CastReceiverOptions: class {},
-      messages: { MessageType: Object.fromEntries(types.map(type => [type, type])) },
+      messages: { LoadRequestData:class {}, MediaInformation:class {}, StreamType:{BUFFERED:'BUFFERED'}, MessageType: Object.fromEntries(types.map(type => [type, type])) },
       system: { EventType: {} },
       events: { EventType: {} },
     } },
@@ -85,7 +92,11 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
   await incoming({type:'media',url:'http://10.0.0.5:8788/media/'+'b'.repeat(32)})
   assert.equal(messages.at(-1).type,'tracks')
   assert.ok(!JSON.stringify(messages).includes('/media/'))
+  post({v:1,type:'request',action:'player',command:'play',id:'sd'})
+  assert.equal(loaded.media.contentType,'audio/mpeg')
+  assert.equal(loaded.autoplay,true)
   disconnect({senderId:'bridge'})
+  assert.equal(stopped,1)
   post(data)
   assert.equal(sent.filter(e=>e.data.type==='request').length,1)
   assert.ok(messages.some(e=>e.type==='disconnected'))
