@@ -95,16 +95,26 @@ test('pairing failures and timeouts return focus to Pair P2 and keep confirmatio
 
 test('Star Chase starts solo and a second player can join with a direction',async t => {
   const {page,send,press,focus,body} = await remote(t);
-  await press('ok ok');
-  assert.match(await body(),/Solo/);
-  assert.equal(await page.locator('.cell.p1').count(),0);
-  await press('right right right right');
-  assert.match(await body(),/P1\s+1 \/ 5/);
-  await send({type:'input',player:2,key:'left'});
-  assert.equal(await page.locator('.cell').nth(25).innerText(),'2');
-  assert.doesNotMatch(await body(),/Solo/);
-  await press('back');
-  assert.equal(await focus(),'b-game');
+  await press('ok');
+  // After P1 reaches cell 22, 44 cells are free. Exercise a clear spawn
+  // and a star occupying P2's usual starting cell (26, free index 25).
+  for (const [roll,star,destination] of [[0,0,25],[25.5/44,26,16]]) {
+    await page.evaluate(value => { Math.random = () => value; },roll);
+    await press('ok');
+    assert.match(await body(),/Solo/);
+    assert.equal(await page.locator('.cell.p1').count(),0);
+    await press('right right right right');
+    assert.match(await body(),/P1\s+1 \/ 5/);
+    const cells = page.locator('.cell');
+    assert.equal(await cells.nth(star).innerText(),'★');
+    await send({type:'input',player:2,key:'left'});
+    assert.equal(await cells.nth(destination).innerText(),'2');
+    assert.equal(await cells.nth(star).innerText(),'★');
+    assert.equal(await cells.nth(22).innerText(),'1');
+    assert.doesNotMatch(await body(),/Solo/);
+    await press('back');
+    assert.equal(await focus(),'b-game');
+  }
 });
 
 test('Dice Roller can clear a round and immediately roll again with OK',async t => {
