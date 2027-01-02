@@ -64,7 +64,7 @@
     }
     function reset() {
       tiles = [...boards[stage][3].replaceAll(' ', '')].map(c => ports[c]);
-      turns = 0;
+      turns = [];
       trace();
       const firstTurn = boards[stage][4];
       x = firstTurn%5;
@@ -83,7 +83,13 @@
           if (y === 4) return reset();
           const i = y*5 + x;
           tiles[i] = ((tiles[i]<<1) & 15) | (tiles[i]>>3);
-          turns++;
+          turns.push(i);
+          trace();
+        } else if (y === 4 && k === 'left' && turns.length) {
+          const i = turns.pop();
+          tiles[i] = (tiles[i]>>1) | ((tiles[i]&1)<<3);
+          x = i%5;
+          y = Math.floor(i/5);
           trace();
         } else {
           const d = keys.indexOf(k);
@@ -129,19 +135,20 @@
         });
         panel(g, 'CIRCUIT   '+(stage+1)+' / '+boards.length, lit ? 'Lamp online!' : name, mint);
         meter(g, 726, 'LIVE TILES', live.size, mint);
-        meter(g, 909, 'TURNS', turns, gold);
+        meter(g, 909, 'TURNS', turns.length, gold);
         if (lit) {
           note(g,256,'Power reached the lamp.',mint);
           note(g,301,stage === boards.length-1 ? 'All circuits live!' : 'Circuit complete.');
           action(g, advance(stage,boards,'circuit'),mint);
         } else if (y === 4) {
-          note(g,255,'Reset this circuit?',gold);
-          note(g,300,'Up   Return to the grid');
-          action(g,'OK   Reset circuit',gold);
+          note(g,242,'Up   Return to grid',white);
+          note(g,280,turns.length ? 'Left   Undo last turn' : 'No turns to undo',mint);
+          note(g,322,'Reset clears all turns.');
+          action(g,'OK   Reset circuit',coral);
         } else {
           note(g,239,'Join the bolt to the bulb.',white);
-          note(g,278,'D-pad   Move the frame');
-          note(g,319,'Down past grid   Reset',mist,21);
+          note(g,278,'D-pad   Select a tile');
+          note(g,319,'Below grid   Undo / reset',mist,22);
           action(g,'OK   Turn clockwise',gold);
         }
       }
@@ -197,13 +204,19 @@
       ]]
     ];
     const steps = [-9,1,9,-1];
-    let level = 0, board, robot, crates, history, facing, menu, message;
+    let level = 0, board, robot, crates, history, facing, menu, message, reachable;
     const docked = () => crates.filter(i => board[i] === '.').length;
     const shipped = () => docked() === crates.length;
     function load() {
       board = bays[level][1].join('');
       robot = board.indexOf('@');
       crates = [...board].flatMap((c,i) => c === '$' ? [i] : []);
+      // Trace pushes backwards from every pad, ignoring movable obstacles.
+      // A crate outside this set is stuck even if it isn't in a corner.
+      reachable = new Set([...board].flatMap((c,i) => c === '.' ? [i] : []));
+      for (const pad of reachable) for (const step of steps) {
+        if (board[pad-step] !== '#' && board[pad-2*step] !== '#') reachable.add(pad-step);
+      }
       history = [];
       facing = 1;
       menu = -1;
@@ -226,9 +239,8 @@
       if (box >= 0) {
         crates = crates.slice();
         crates[box] = dest;
-        if (board[dest] === '.') message = 'Special delivery!';
-        else if ([1,-1].some(h => board[dest+h] === '#') &&
-                 [9,-9].some(v => board[dest+v] === '#')) message = 'Box stuck! OK to undo.';
+        if (board[dest] === '.') message = 'Crate docked!';
+        else if (!reachable.has(dest)) message = 'Crate stuck! OK twice to undo.';
       }
       robot = next;
     }
@@ -305,18 +317,19 @@
         meter(g,909,'MOVES',history.length,gold);
         if (shipped()) {
           note(g,255,level === bays.length-1 ? 'Warehouse cleared!' : 'All crates on their pads.',mint);
-          note(g,302,'Time for a battery break.');
+          note(g,302,'Solved in '+history.length+' moves.');
           action(g,advance(level,bays,'bay'),mint);
         } else if (menu >= 0) {
-          note(g,242,'Left / Right   Choose');
+          note(g,242,menu ? '← →   Switch to undo' : '← →   Switch to reset');
           note(g,278,'Up / Down   Cancel');
           note(g,322,menu ? 'Reset the whole bay?' : 'Take back one step?',white);
-          action(g,menu ? 'OK   Reset bay' : 'OK   Undo move',gold);
+          action(g,menu ? 'OK   Reset bay' : 'OK   Undo move',menu ? coral : gold);
         } else {
           note(g,241,'Push crates onto mint pads.',white);
-          note(g,280,'D-pad   Walk or push');
-          note(g,320,message || 'One crate at a time.',message ? gold : mist,21);
-          action(g,'OK   Undo / reset',coral);
+          note(g,280,history.length ? 'D-pad   Walk or push' : 'Walk into a crate to push.');
+          note(g,320,message || 'One crate at a time.',message ? gold : mist,22);
+          if (history.length) action(g,'OK   Undo / reset',coral);
+          else action(g,'D-pad   Move robot',gold);
         }
       }
     };
@@ -340,6 +353,19 @@
     launch();
     const px = n => 51+54*n, py = n => 40+39*n;
     const onPad = n => n === pad || n === pad+1;
+    function outcome(col,row,drift,fall) {
+      if (col < 0 || col >= 12 || row < 0) return 'Off course';
+      if (row < 9) return '';
+      if (!onPad(col)) return 'Missed pad';
+      if (drift) return 'Sideways skid';
+      return fall > 2 ? 'Hard landing' : 'Touchdown!';
+    }
+    const advice = {
+      'Off course': 'Stay inside the dotted grid.',
+      'Missed pad': 'Aim for the two mint columns.',
+      'Sideways skid': 'Down stops sideways drift.',
+      'Hard landing': 'Up slows your fall by 1.'
+    };
     return {
       static: true,
       key(k) {
@@ -359,13 +385,7 @@
         vy += k === 'up' ? -1 : 1;
         x += vx;
         y += vy;
-        if (x < 0 || x >= 12 || y < 0) result = 'Off course';
-        else if (y >= 9) {
-          if (!onPad(x)) result = 'Missed pad';
-          else if (vx) result = 'Sideways skid';
-          else if (vy > 2) result = 'Hard landing';
-          else result = 'Touchdown!';
-        }
+        result = outcome(x,y,vx,vy);
       },
       draw(g) {
         const won = result === 'Touchdown!';
@@ -416,17 +436,18 @@
         const drift = vx ? Math.abs(vx)+(vx<0 ? ' left' : ' right') : '0';
         meter(g,726,'DRIFT',drift,vx ? gold : mint);
         meter(g,909,'FALL',vy,vy>2 ? coral : mint);
-        note(g,229,'Fuel   '+fuel+' / '+sites[stage][5]+'     •     Turn '+(track.length+1),fuel ? blue : coral,21);
+        note(g,229,'Fuel   '+fuel+' / '+sites[stage][5]+'     •     Turn '+(result ? track.length : track.length+1),fuel ? blue : coral,21);
         if (result) {
-          note(g,270,won ? 'Safe on the mint pad!' : 'Aim for the mint pad.',won ? mint : gold);
+          note(g,270,won ? 'Safe on the mint pad!' : advice[result],won ? mint : gold);
           note(g,313,won ? 'Fuel saved   '+fuel : 'Drift 0   •   Fall 1 or 2');
           action(g,won ? advance(stage,sites,'site') : 'OK   Retry site',won ? mint : coral);
         } else {
           note(g,266,'Mint pad: drift 0, fall 1 or 2',mint,22);
           note(g,299,fuel ? 'Left / Right   Drift −1 / +1' : 'Fuel empty. Coast only.',white,21);
           if (fuel) note(g,331,'Up   Fall −1     Down   Stop drift',white,21);
-          action(g,'OK   Coast  •  Fall +1',gold);
-          text(g,'Ring = coast  •  Gravity +1 except on Up  •  D-pad costs 1',346,433,18,white,600,'center',610);
+          const coast = outcome(x+vx,y+vy+1,vx,vy+1);
+          action(g,'OK   Coast  •  '+(coast || 'Fall to '+(vy+1)),coast === 'Touchdown!' ? mint : coast ? coral : gold);
+          text(g,'Ring = coast   •   Fall +1 unless ↑   •   D-pad costs 1 fuel',346,432,21,white,600,'center',610);
         }
       }
     };
@@ -455,12 +476,20 @@
       }
       return claim;
     }
-    function select() {
+    function nearest(from) {
       const choices = cells.map((_,i)=>i).filter(legal);
-      const distance = i => Math.abs(i%7-anchors[player]%7) +
-        Math.abs(Math.floor(i/7)-Math.floor(anchors[player]/7));
-      cursor = choices.sort((a,b)=>distance(a)-distance(b) || (player ? b-a : a-b))[0];
-      return choices.length > 0;
+      const distance = i => Math.abs(i%7-from%7) +
+        Math.abs(Math.floor(i/7)-Math.floor(from/7));
+      return choices.sort((a,b)=>distance(a)-distance(b) || (player ? b-a : a-b))[0];
+    }
+    function select() {
+      cursor = nearest(anchors[player]);
+      return cursor !== undefined;
+    }
+    function direction() {
+      const target = nearest(cursor);
+      if (target%7 !== cursor%7) return target%7 < cursor%7 ? 'Left' : 'Right';
+      return target < cursor ? 'Up' : 'Down';
     }
     function start() {
       cells = Array(35).fill(-1);
@@ -550,11 +579,11 @@
           action(g,'OK   Rematch',mint);
         } else {
           panel(g,'REEF   /   TURN '+(turns+1)+' OF 20','Player '+(player+1)+' to plant',color);
-          note(g,235,'D-pad   Pick a ring by yours.',white,22);
+          note(g,235,canPlay ? 'D-pad   Choose a ring' : cells[cursor] === -1 ? 'Grow beside your own tiles.' : 'Tile already taken.',white,22);
           note(g,271,'Tile 1 pt   •   Gold pearl 3 pts',gold,21);
-          note(g,306,'Bridge a gap of 1 for a free tile.',mist,21);
-          note(g,337,'Pass after planting. High score wins.',mist,19);
-          action(g,canPlay ? 'OK   Plant   +'+claim.reduce((s,i)=>s+value(i),0) : 'OK   Needs a ring',canPlay ? color : mist);
+          note(g,306,claim.length > 1 ? 'Bonus! Gap fills for free.' : 'Bridge a gap to fill it.',claim.length > 1 ? mint : mist,22);
+          note(g,337,'Pass the remote after planting.',mist,21);
+          action(g,canPlay ? 'OK   Plant   +'+claim.reduce((s,i)=>s+value(i),0) : 'Needs a ring   •   Move '+direction(),canPlay ? color : gold);
         }
         meter(g,726,'P1   CORAL',scores[0],coral);
         meter(g,909,'P2   BLOOM',scores[1],blue);

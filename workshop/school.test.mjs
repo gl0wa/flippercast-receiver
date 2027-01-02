@@ -131,3 +131,47 @@ test('pixel tools, both grid edges, wrapped rows, MSB order, stamps and undo', (
   assert.deepEqual(bytes(press(app,'down ok up ok')),work);
   assert.deepEqual(bytes(open('school','pixel').draw()),original);
 });
+
+test('Morse reports trace completion and keeps missed choices marked across study breaks', () => {
+  const app = open('school','morse');
+  app.key('ok', 0);
+  assert.ok(app.draw(1400).includes('Done'));
+  const question = press(app,'down');
+  const code = question.find(s => /^[.-]+$/.test(s));
+  if (question[question.indexOf(code)+2] === alphabet[morse.indexOf(code)]) app.key('left');
+  assert.ok(press(app,'ok').includes('×'));
+  assert.ok(press(app,'up').includes('↓   Resume quiz'));
+  assert.ok(press(app,'down right').includes('×'));
+});
+
+test('tuning onto another preset updates the next preset and step preview', () => {
+  const app = open('school','antenna');
+  assert.ok(app.draw().includes('OK   Step → 1 MHz'));
+  assert.ok(press(app,'ok ok ok').includes('100 MHz'));
+  for (let i=0; i<23; i++) app.key('right');
+  assert.ok(app.draw().includes('2.4 GHz band'));
+  assert.ok(press(app,'down').includes('5.8 GHz band'));
+  assert.ok(press(app,'right right').includes('←   Tune down'));
+});
+
+test('leaving logic practice restores the selected gate and both test inputs', () => {
+  const app = open('school','logic');
+  const before = press(app,'left down');
+  assert.ok(press(app,'ok right').includes('OK   Check 1'));
+  assert.ok(press(app,'ok').some(s => /^[01] \/ 1 correct$/.test(s)));
+  assert.deepEqual(press(app,'up'), before);
+});
+
+test('pixel tool feedback distinguishes edits from empty undo and duplicate stamps', () => {
+  const app = open('school','pixel');
+  assert.ok(app.draw().includes('OK   Erase pixel'));
+  assert.ok(press(app,'ok').includes('OK   Draw pixel'));
+  assert.ok(press(app,'left left left').includes('←   Tools'));
+  assert.ok(press(app,'left ok').includes('Undone'));
+  assert.ok(press(app,'ok').includes('Nothing to undo'));
+  assert.ok(press(app,'down ok').includes('Cleared'));
+  assert.ok(press(app,'ok').includes('Already clear'));
+  assert.ok(press(app,'down ok').includes('Heart loaded'));
+  assert.ok(press(app,'ok').includes('Already loaded'));
+  assert.deepEqual(bytes(press(app,'up up ok')),Array(8).fill('0x00'));
+});

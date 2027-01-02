@@ -29,10 +29,10 @@
 
   Workshop.register('display', () => {
     const guides = [
-      ['Shadow detail', 'Adjust black level until the dim steps just separate and the background stays black.'],
-      ['Highlight detail', 'Lower contrast if the bright steps merge into the white background.'],
-      ['Color bars', 'Look for distinct hues and a neutral gray row. Try a neutral picture preset first.'],
-      ['Shape & crop', 'Check for round circles and four intact corners. Try Original or Screen Fit on the TV.']
+      ['Shadow detail', 'Adjust black level so the dim steps separate and black stays black.'],
+      ['Highlight detail', 'Lower contrast if the bright steps blend into white.'],
+      ['Color bars', 'Check for distinct colors and a gray row with no color tint.'],
+      ['Shape & crop', 'Look for round circles and four corners. Try Screen Fit on the TV.']
     ];
     let page = 0, guide = true;
 
@@ -86,16 +86,16 @@
         if (!guide) return;
         text(g, '0' + (page+1) + ' / 04', 22, 339, 20, peach);
         text(g, guides[page][0], 128, 339, 28, paper, 750);
-        text(g, '← →  Pattern      OK  Hide guide', 1096, 339, 22, mint, 650, 'right');
-        text(g, guides[page][1], 22, 382, 23, paper, 500, 'left', 1070);
-        text(g, 'Quick visual check only. Casting can shift tones, and this frame covers just the app area.', 22, 423, 20, mist, 500);
+        text(g, '← →  Pattern      OK  Hide / show guide', 1096, 339, 24, mint, 650, 'right');
+        text(g, guides[page][1], 22, 382, 26, paper, 600, 'left', 1070);
+        text(g, 'Visual check of the app area only. Casting can shift tones.', 22, 423, 22, mist, 500);
       }
     };
   });
 
   Workshop.register('focus', () => {
     const minutes = [25, 5];
-    let phase = 0, sessions = 0, state = 'ready', elapsed = 0, since = 0;
+    let phase = 0, sessions = 0, state = 'ready', elapsed = 0, since = 0, undo, notice = '';
     const length = () => minutes[phase] * 60000;
 
     function reset(next) {
@@ -110,6 +110,7 @@
       // Wait at the boundary so an unattended screen never earns extra sessions.
       if (elapsed >= length()) {
         if (!phase) sessions++;
+        notice = phase ? 'Break complete' : 'Focus complete';
         reset(1-phase);
       }
     }
@@ -159,14 +160,26 @@
     return {
       key(k, now) {
         advance(now);
+        if (undo && k === 'left') {
+          ({phase,elapsed} = undo);
+          state = 'paused';
+          undo = null;
+          notice = '';
+          return;
+        }
+        undo = null;
         if (k === 'ok') {
           state = state === 'running' ? 'paused' : 'running';
+          notice = '';
           since = now;
         } else if (state === 'ready') {
           const i = k === 'up' || k === 'down' ? 0 : 1;
           minutes[i] = clamp(minutes[i] + (k === 'up' || k === 'right' ? 1 : -1), 1, i ? 30 : 90);
-        } else if (k === 'right') reset(1-phase);
-        else if (k === 'left' && state === 'paused') reset(phase);
+        } else if (k === 'right' || (k === 'left' && state === 'paused')) {
+          undo = {phase,elapsed};
+          notice = (phase ? 'Break' : 'Focus')+(k === 'right' ? ' skipped' : ' reset');
+          reset(k === 'right' ? 1-phase : phase);
+        }
       },
       draw(g, now) {
         advance(now);
@@ -182,8 +195,9 @@
         text(g, 'Focus  '+minutes[0]+' min', 508, 292, 25, mint);
         text(g, 'Break  '+minutes[1]+' min', 1084, 292, 25, peach, 600, 'right');
         text(g, 'Completed sessions  '+sessions, 508, 346, 24, mist);
+        if (notice) text(g,notice,1084,346,23,accent,700,'right');
         rect(g, 0, 388, 1120, 64, '#243347');
-        const hint = state === 'ready' ? '↑ ↓  Focus minutes       ← →  Break minutes       OK  Start '+(phase ? 'break' : 'focus')
+        const hint = state === 'ready' ? (undo ? '←  Undo       ↑ ↓  Focus       →  Longer break' : '↑ ↓  Focus minutes       ← →  Break minutes')+'       OK  Start '+(phase ? 'break' : 'focus')
           : state === 'paused' ? '←  Reset       →  Skip       OK  Resume' : '→  Skip       OK  Pause';
         text(g, hint, 560, 420, 24, paper, 600, 'center');
       }
@@ -205,8 +219,8 @@
       return best >= target && scores.lastIndexOf(best) === leader ? leader : -1;
     }
     const rows = ['Undo', 'Teams', 'Play to', 'Team name', 'Jersey color', 'New game', 'Resume'];
-    function remember() {
-      history.push({active, scores:teams.map(t => t.score)});
+    function remember(reset = false) {
+      history.push({active, scores:teams.map(t => t.score), reset});
     }
     function edit(k) {
       const t = teams[active];
@@ -218,7 +232,7 @@
           teams.forEach((team,i) => team.score = last.scores[i]);
           active = Math.min(count-1,last.active);
         } else if (menu === 5 && teams.some(team => team.score)) {
-          remember();
+          remember(true);
           teams.forEach(team => team.score = 0);
           active = 0;
         }
@@ -269,8 +283,13 @@
           text(g,'›',1090,y,32,peach);
         }
       });
-      const action = menu === 0 && history.length ? 'Undo' : menu === 5 ? 'Reset scores' : 'Return';
-      text(g,'↑ ↓  Choose       ← →  Adjust       OK  '+action,560,422,24,paper,600,'center');
+      const last = history[history.length-1];
+      let action = 'Return';
+      if (menu === 0 && last) {
+        action = last.reset ? 'Restore previous game' : 'Restore '+names[teams[last.active].name]+' to '+last.scores[last.active];
+      } else if (menu === 5) action = 'Reset all scores';
+      const adjust = menu >= 1 && menu <= 4 ? '← →  Adjust       ' : '';
+      text(g,'↑ ↓  Choose       '+adjust+'OK  '+action,560,422,24,paper,600,'center');
     }
     return {
       static: true,
@@ -307,7 +326,8 @@
             text(g,win===i ? 'WINNER' : 'SELECTED',cx,347,19,ink,800,'center');
           }
         }
-        text(g,'← →  Team      '+(win<0 ? '↑  Add      ' : '')+'↓  Subtract      OK  Undo / setup',560,420,24,paper,600,'center');
+        const hint = win < 0 ? '↑  Add      ↓  Subtract      OK  Undo / setup' : '↓  Subtract      OK  Undo / new game';
+        text(g,'← →  Team      '+hint,560,420,24,paper,600,'center');
       }
     };
   });
@@ -322,7 +342,13 @@
     const presets = [
       ['Clouds',5,60,24,5], ['Street',1,10,30,3], ['Night sky',30,360,25,24], ['Seedling',600,10080,24,2]
     ];
-    let row = 0, preset = 0, values = presets[0].slice(1), custom = false;
+    let row = 0, preset = 0, values = presets[0].slice(1), saved;
+    const custom = () => preset === presets.length || values.some((v,i) => v !== presets[preset][i+1]);
+    // Keep one custom plan in the rotation while comparing the presets.
+    function next() {
+      if (preset < presets.length-1) return preset+1;
+      return saved && !custom() ? presets.length : 0;
+    }
     function landscape(g, interval) {
       rect(g,0,0,536,261,'#0c1421',18);
       const night = preset === 2, sunset = night ? '#b675a9' : '#ffae73';
@@ -354,14 +380,14 @@
       static: true,
       key(k) {
         if (k === 'ok') {
-          preset = wrap(preset+1,presets.length);
-          values = presets[preset].slice(1);
-          custom = false;
+          const index = next();
+          if (custom()) saved = values;
+          preset = index;
+          values = preset === presets.length ? saved.slice() : presets[preset].slice(1);
         } else if (k === 'up' || k === 'down') row = wrap(row+(k === 'up' ? -1 : 1),4);
         else {
           const list = choices[row];
           values[row] = list[clamp(list.indexOf(values[row])+(k === 'right' ? 1 : -1),0,list.length-1)];
-          custom = values.some((v,i) => v !== presets[preset][i+1]);
         }
       },
       draw(g) {
@@ -371,7 +397,7 @@
         const storage = bytesMB >= 1000 ? (bytesMB/1000)+' GB' : bytesMB+' MB';
         const clip = (frames/fps).toFixed(2)+' s';
         landscape(g,interval);
-        text(g,custom ? 'Custom' : presets[preset][0],574,28,30,peach,750);
+        text(g,custom() ? 'Custom' : presets[preset][0],574,28,30,peach,750);
         text(g,'Plan only · no camera control',1102,28,20,mist,500,'right');
         const duration = minutes%60 ? minutes+' min' : minutes/60+' h';
         const labels = ['Interval','Shoot time','Playback','File size'];
@@ -382,8 +408,8 @@
           text(g,label,576,y,24,i === row ? mint : paper);
           text(g,units[i],945,y,24,paper,650,'center');
           if (i === row) {
-            text(g,'‹',810,y,32,peach);
-            text(g,'›',1082,y,32,peach);
+            if (values[i] > choices[i][0]) text(g,'‹',810,y,32,peach);
+            if (values[i] < choices[i][choices[i].length-1]) text(g,'›',1082,y,32,peach);
           }
         });
         rect(g,0,276,1120,92,'#243347',16);
@@ -393,9 +419,10 @@
           text(g,label,x,300,18,mist,700,'center');
           text(g,value,x,339,34,mint,750,'center');
         });
-        text(g,frames === 1 ? 'Only one frame. Shorten the interval or extend the shoot.' : 'First shot at 0 s. Stop before the end time. Storage uses decimal MB and GB.',
-          560,390,19,frames === 1 ? peach : mist,500,'center');
-        text(g,'↑ ↓  Field       ← →  Adjust       OK  Next preset',560,429,24,paper,600,'center');
+        text(g,frames === 1 ? 'Only one frame. Shorten the interval or extend the shoot.' : 'First shot at 0 s. End time excluded. Storage uses decimal units.',
+          560,390,21,frames === 1 ? peach : mist,500,'center');
+        const nextName = next() === presets.length ? 'Custom' : presets[next()][0];
+        text(g,'↑ ↓  Field       ← →  Adjust       OK  Next preset · '+nextName,560,429,24,paper,600,'center');
       }
     };
   });
