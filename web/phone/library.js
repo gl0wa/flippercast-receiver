@@ -38,7 +38,8 @@ function details(release) {
   return box('app',
     box('row start', artwork(m.artwork), box('grow', el('strong', {}, m.name), note(m.author + ' · v' + m.version))),
     note(m.description), el('strong', {}, 'Permissions · ' + perms(m)),
-    note('Example ESP32-S2 · ' + (reasons.join(', ') || 'Compatible with local profile')),
+    note('Example local TV with ESP32-S2 · Runtime ' + exampleHost.runtime + ' · SDK ' + exampleHost.sdk +
+      ' · ' + (reasons.join(', ') || 'Compatible')),
     el('details', {}, el('summary', {}, 'Release details'),
       note([m.id, m.source, m.category, m.license, m.boards.join(', '), m.modes.join(', '),
         'Runtime ' + m.runtime, 'SDK ' + m.sdk, release.path, release.size + ' bytes'].join(' · ')),

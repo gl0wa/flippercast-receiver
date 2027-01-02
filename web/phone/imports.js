@@ -58,9 +58,13 @@ export async function fromFiles(files) {
     if (file === indexes[0]) continue;
     const release = catalog.releases.find(item => item.path === file.name);
     if (!release || result.files[release.sha256]) throw Error('Unexpected or repeated package: ' + file.name);
-    const bytes = await read(file, limits.package);
-    await verifyPackage(bytes, release);
-    result.files[release.sha256] = new TextDecoder().decode(bytes);
+    try {
+      const bytes = await read(file, limits.package);
+      await verifyPackage(bytes, release);
+      result.files[release.sha256] = new TextDecoder().decode(bytes);
+    } catch (error) {
+      throw Error(file.name + ' · ' + error.message);
+    }
   }
   return result;
 }

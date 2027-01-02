@@ -25,6 +25,7 @@ test('only explicit web imports, no credentials or non-LAN HTTP', () => {
 });
 
 test('both offline snapshots match release manifests and digests', async () => {
+  assert.equal(snapshots.length, 2);
   for (const { catalog, files } of snapshots) {
     parse('catalog', Buffer.from(JSON.stringify(catalog)));
     for (const r of catalog.releases) await verifyPackage(Buffer.from(files[r.sha256]), r);
@@ -254,6 +255,81 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   assert.deepEqual(external, [example, packageURL]);
   assert.equal(sent.length, beforeDownload);
   await select(phone, 'Close');
+  await t.test('Workshop imports from HTTPS and files, then opens and validates in Studio', async () => {
+    // Use the receiver's exact publisher bytes without bundling Workshop on the phone.
+    const { catalog, files } = await tv.evaluate(() => snapshot.find(s => s.catalog.id === 'io.github.gl0wa.workshop'));
+    assert.equal(catalog.releases.length, 16);
+    const packages = catalog.releases.map(r => file(r.path, Buffer.from(files[r.sha256])));
+    const index = file('catalog.json', Buffer.from(JSON.stringify(catalog)));
+    const url = 'https://gl0wa.github.io/flippercast-apps/workshop/catalog.json';
+    const first = catalog.releases[0];
+    const contacts = [];
+    const responses = new Map([index, ...packages].map(pkg => [new URL(pkg.name, url).href, pkg.buffer]));
+    await phone.route(requestURL => responses.has(requestURL.href), route => {
+      const address = route.request().url();
+      contacts.push(address);
+      return route.fulfill({ body: responses.get(address), headers: { 'Access-Control-Allow-Origin': '*' } });
+    });
+    const click = name => select(phone, name);
+    const saved = () => phone.evaluate(id =>
+      JSON.parse(localStorage.getItem('flippercast.sources.1')).find(s => s.catalog.id === id), catalog.id);
+    assert.equal(await phone.getByText(catalog.name).count(), 0);
+    await click('+ Add');
+    await pasted.fill(url);
+    await click('Preview catalogue');
+    await phone.getByText(/Local mode accepts private/).waitFor();
+    assert.deepEqual(contacts, []);
+    await phone.getByLabel('Allow web import').check();
+    await click('Preview catalogue');
+    await phone.getByLabel('Also send index to TV').uncheck();
+    assert.equal(await phone.locator('dialog .app').filter({ hasText: 'SDK 1.1.0 · Compatible' }).count(), 16);
+    await click('Approve catalogue');
+    await button(phone, 'Download & verify').first().waitFor();
+    assert.deepEqual(contacts, [url]);
+    for (const release of catalog.releases) {
+      await button(phone, 'Download & verify').first().click();
+      await phone.locator('#result').filter({ hasText: 'Verified ' + release.manifest.name + '.' }).waitFor();
+    }
+    assert.deepEqual(contacts, [...responses.keys()]);
+    assert.deepEqual((await saved()).files, files);
+    await click('Remove');
+    await click('Confirm removal');
+
+    await click('+ Add');
+    const damaged = Buffer.from(packages[0].buffer);
+    damaged[0] ^= 1;
+    await picker.setInputFiles([index, file(first.path, damaged), ...packages.slice(1)]);
+    await click('Preview files');
+    await phone.getByText(first.path + ' · SHA-256 mismatch').waitFor();
+    assert.equal(await saved(), undefined);
+    await picker.setInputFiles([index, ...packages]);
+    await click('Preview files');
+    await click('Approve catalogue');
+    await select(tv, 'Replace index');
+    assert.deepEqual((await saved()).files, files);
+    assert.equal(await button(phone, 'Save package').count(), 16);
+    await click('Close');
+
+    await click('Studio');
+    for (const pkg of packages) {
+      const { main, manifest } = JSON.parse(pkg.buffer);
+      await click('New or import');
+      await phone.getByLabel('Existing package').setInputFiles(pkg);
+      await click('Open package');
+      await phone.getByText('Workshop · ' + main.activity, { exact: true }).waitFor();
+      assert.equal(await phone.getByLabel('App name').inputValue(), manifest.name);
+      await click('Validate package');
+      await button(phone, 'Save ' + manifest.id + '.fcp.json').waitFor();
+      assert.equal(await button(phone, 'Simulate').count(), 0);
+    }
+    await click('Preview on TV');
+    await select(tv, 'Allow preview');
+    await tv.locator('canvas.activity-screen').waitFor();
+    assert.deepEqual(sent.at(-1).package, JSON.parse(packages.at(-1).buffer));
+    await click('Close');
+    assert.deepEqual(contacts, [...responses.keys()]);
+    assert.deepEqual(external, [example, packageURL]);
+  });
   for (const width of [320, 360, 412, 448, 800]) {
     await phone.setViewportSize({ width, height: 812 });
     for (const name of ['Studio', 'Catalogues', 'Remote']) {

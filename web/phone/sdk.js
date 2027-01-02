@@ -947,8 +947,7 @@ var require_validators = __commonJS({
     }
     validate20.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
     exports.package = validate24;
-    var schema43 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/package.json", "title": "FlipperCast package 1.0.0", "type": "object", "additionalProperties": false, "required": ["schemaVersion", "manifest", "main"], "properties": { "schemaVersion": { "const": "1.0.0" }, "manifest": { "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/manifest.json" }, "main": { "oneOf": [{ "type": "object", "additionalProperties": false, "required": ["type", "label", "action"], "properties": { "type": { "const": "action" }, "label": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, "action": { "type": "object", "additionalProperties": false, "required": ["type", "sides", "count"], "properties": { "type": { "const": "roll" }, "sides": { "type": "integer", "minimum": 2, "maximum": 100 }, "count": { "type": "integer", "minimum": 1, "maximum": 8 } } } } }, { "type": "object", "additionalProperties": false, "required": ["type", "bands"], "properties": { "type": { "const": "signal" }, "bands": { "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": { "enum": ["wifi", "subghz"] } } } }, { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "player" } } }, { "type": "object", "additionalProperties": false, "required": ["type", "players"], "properties": { "type": { "const": "controller" }, "players": { "type": "integer", "minimum": 1, "maximum": 4 } } }] }, "extensions": { "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/extensions" } }, "allOf": [{ "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "action" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [[]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "player" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["player.sd"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "controller" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["controller.input"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "const": ["wifi"] } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.wifi"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "const": ["subghz"] } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.subghz"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "type": "array", "minItems": 2 } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.wifi", "signal.subghz"], ["signal.subghz", "signal.wifi"]] } } } } } }] };
-    var emptyObj0 = /* @__PURE__ */ Object.create(null);
+    var schema43 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.1.0/package.json", "title": "FlipperCast SDK 1.1.0 package (1.0.0 envelope)", "type": "object", "if": { "required": ["main"], "properties": { "main": { "type": "object", "required": ["type"], "properties": { "type": { "const": "workshop" } } } } }, "then": { "additionalProperties": false, "required": ["schemaVersion", "manifest", "main"], "properties": { "schemaVersion": { "const": "1.0.0" }, "manifest": { "$ref": "../1.0.0/manifest.json", "type": "object", "properties": { "permissions": { "const": [] }, "sdk": { "const": "^1.1.0" }, "runtime": { "const": "^1.1.0" }, "boards": { "const": ["any"] }, "modes": { "const": ["local", "hybrid"] } } }, "main": { "type": "object", "additionalProperties": false, "required": ["type", "activity"], "properties": { "type": { "const": "workshop" }, "activity": { "type": "string", "enum": ["relay", "resistor", "morse", "pixel", "focus", "cargo", "led", "antenna", "display", "duel", "uart", "score", "bits", "orbit", "lapse", "logic"] } } }, "extensions": { "$ref": "../1.0.0/common.json#/$defs/extensions" } } }, "else": { "$ref": "../1.0.0/package.json" } };
     function validate26(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       let vErrors = null;
       let errors = 0;
@@ -1064,11 +1063,128 @@ var require_validators = __commonJS({
       return errors === 0;
     }
     validate26.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    var schema46 = { "$schema": "https://json-schema.org/draft/2020-12/schema", "$id": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/package.json", "title": "FlipperCast package 1.0.0", "type": "object", "additionalProperties": false, "required": ["schemaVersion", "manifest", "main"], "properties": { "schemaVersion": { "const": "1.0.0" }, "manifest": { "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/manifest.json" }, "main": { "oneOf": [{ "type": "object", "additionalProperties": false, "required": ["type", "label", "action"], "properties": { "type": { "const": "action" }, "label": { "type": "string", "minLength": 1, "maxLength": 32, "pattern": "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, "action": { "type": "object", "additionalProperties": false, "required": ["type", "sides", "count"], "properties": { "type": { "const": "roll" }, "sides": { "type": "integer", "minimum": 2, "maximum": 100 }, "count": { "type": "integer", "minimum": 1, "maximum": 8 } } } } }, { "type": "object", "additionalProperties": false, "required": ["type", "bands"], "properties": { "type": { "const": "signal" }, "bands": { "type": "array", "minItems": 1, "maxItems": 2, "uniqueItems": true, "items": { "enum": ["wifi", "subghz"] } } } }, { "type": "object", "additionalProperties": false, "required": ["type"], "properties": { "type": { "const": "player" } } }, { "type": "object", "additionalProperties": false, "required": ["type", "players"], "properties": { "type": { "const": "controller" }, "players": { "type": "integer", "minimum": 1, "maximum": 4 } } }] }, "extensions": { "$ref": "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/extensions" } }, "allOf": [{ "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "action" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [[]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "player" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["player.sd"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "controller" } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["controller.input"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "const": ["wifi"] } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.wifi"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "const": ["subghz"] } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.subghz"]] } } } } } }, { "if": { "type": "object", "properties": { "main": { "type": "object", "properties": { "type": { "const": "signal" }, "bands": { "type": "array", "minItems": 2 } } } } }, "then": { "type": "object", "properties": { "manifest": { "type": "object", "properties": { "permissions": { "enum": [["signal.wifi", "signal.subghz"], ["signal.subghz", "signal.wifi"]] } } } } } }] };
+    var emptyObj0 = /* @__PURE__ */ Object.create(null);
+    function validate30(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+      let vErrors = null;
+      let errors = 0;
+      const evaluated0 = validate30.evaluated;
+      if (evaluated0.dynamicProps) {
+        evaluated0.props = void 0;
+      }
+      if (evaluated0.dynamicItems) {
+        evaluated0.items = void 0;
+      }
+      if (errors === 0) {
+        if (data && typeof data == "object" && !Array.isArray(data)) {
+          if (Object.keys(data).length > 8) {
+            validate30.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
+            return false;
+          } else {
+            for (const key0 of Object.keys(data)) {
+              const _errs1 = errors;
+              const _errs2 = errors;
+              if (errors === _errs2) {
+                if (typeof key0 === "string") {
+                  if (func79(key0) > 64) {
+                    const err0 = { instancePath, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters", propertyName: key0 };
+                    if (vErrors === null) {
+                      vErrors = [err0];
+                    } else {
+                      vErrors.push(err0);
+                    }
+                    errors++;
+                  } else {
+                    if (func79(key0) < 1) {
+                      const err1 = { instancePath, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters", propertyName: key0 };
+                      if (vErrors === null) {
+                        vErrors = [err1];
+                      } else {
+                        vErrors.push(err1);
+                      }
+                      errors++;
+                    } else {
+                      if (!pattern4.test(key0)) {
+                        const err2 = { instancePath, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$" }, message: 'must match pattern "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"', propertyName: key0 };
+                        if (vErrors === null) {
+                          vErrors = [err2];
+                        } else {
+                          vErrors.push(err2);
+                        }
+                        errors++;
+                      }
+                    }
+                  }
+                } else {
+                  const err3 = { instancePath, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/type", keyword: "type", params: { type: "string" }, message: "must be string", propertyName: key0 };
+                  if (vErrors === null) {
+                    vErrors = [err3];
+                  } else {
+                    vErrors.push(err3);
+                  }
+                  errors++;
+                }
+              }
+              var valid0 = _errs1 === errors;
+              if (!valid0) {
+                const err4 = { instancePath, schemaPath: "#/propertyNames", keyword: "propertyNames", params: { propertyName: key0 }, message: "property name must be valid" };
+                if (vErrors === null) {
+                  vErrors = [err4];
+                } else {
+                  vErrors.push(err4);
+                }
+                errors++;
+                validate30.errors = vErrors;
+                return false;
+                break;
+              }
+            }
+            if (valid0) {
+              for (const key1 of Object.keys(data)) {
+                let data0 = data[key1];
+                const _errs5 = errors;
+                if (errors === _errs5) {
+                  if (typeof data0 === "string") {
+                    if (func79(data0) > 128) {
+                      validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
+                      return false;
+                    } else {
+                      if (func79(data0) < 1) {
+                        validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                        return false;
+                      } else {
+                        if (!pattern6.test(data0)) {
+                          validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                          return false;
+                        }
+                      }
+                    }
+                  } else {
+                    validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                    return false;
+                  }
+                }
+                var valid2 = _errs5 === errors;
+                if (!valid2) {
+                  break;
+                }
+              }
+            }
+          }
+        } else {
+          validate30.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          return false;
+        }
+      }
+      validate30.errors = vErrors;
+      return errors === 0;
+    }
+    validate30.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    function validate28(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       ;
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate24.evaluated;
+      const evaluated0 = validate28.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -1137,20 +1253,20 @@ var require_validators = __commonJS({
               if (errors === _errs10) {
                 if (data2 && typeof data2 == "object" && !Array.isArray(data2)) {
                   if (data2.permissions !== void 0 && func0.call(data2, "permissions")) {
-                    const vSchema0 = schema43.allOf[0].then.properties.manifest.properties.permissions.enum;
+                    const vSchema0 = schema46.allOf[0].then.properties.manifest.properties.permissions.enum;
                     if (!func27(data2.permissions, vSchema0[0])) {
-                      validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/0/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[0].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                      validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/0/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[0].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                       return false;
                     }
                   }
                 } else {
-                  validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/0/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                  validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/0/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                   return false;
                 }
               }
             }
           } else {
-            validate24.errors = [{ instancePath, schemaPath: "#/allOf/0/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+            validate28.errors = [{ instancePath, schemaPath: "#/allOf/0/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
             return false;
           }
         }
@@ -1170,7 +1286,7 @@ var require_validators = __commonJS({
           vErrors.push(err3);
         }
         errors++;
-        validate24.errors = vErrors;
+        validate28.errors = vErrors;
         return false;
       }
       var valid0 = _errs1 === errors;
@@ -1237,20 +1353,20 @@ var require_validators = __commonJS({
                 if (errors === _errs22) {
                   if (data6 && typeof data6 == "object" && !Array.isArray(data6)) {
                     if (data6.permissions !== void 0 && func0.call(data6, "permissions")) {
-                      const vSchema1 = schema43.allOf[1].then.properties.manifest.properties.permissions.enum;
+                      const vSchema1 = schema46.allOf[1].then.properties.manifest.properties.permissions.enum;
                       if (!func27(data6.permissions, vSchema1[0])) {
-                        validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/1/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[1].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                        validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/1/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[1].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                         return false;
                       }
                     }
                   } else {
-                    validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/1/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                    validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/1/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                     return false;
                   }
                 }
               }
             } else {
-              validate24.errors = [{ instancePath, schemaPath: "#/allOf/1/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+              validate28.errors = [{ instancePath, schemaPath: "#/allOf/1/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
               return false;
             }
           }
@@ -1270,7 +1386,7 @@ var require_validators = __commonJS({
             vErrors.push(err7);
           }
           errors++;
-          validate24.errors = vErrors;
+          validate28.errors = vErrors;
           return false;
         }
         var valid0 = _errs13 === errors;
@@ -1345,20 +1461,20 @@ var require_validators = __commonJS({
                   if (errors === _errs34) {
                     if (data10 && typeof data10 == "object" && !Array.isArray(data10)) {
                       if (data10.permissions !== void 0 && func0.call(data10, "permissions")) {
-                        const vSchema2 = schema43.allOf[2].then.properties.manifest.properties.permissions.enum;
+                        const vSchema2 = schema46.allOf[2].then.properties.manifest.properties.permissions.enum;
                         if (!func27(data10.permissions, vSchema2[0])) {
-                          validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/2/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[2].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                          validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/2/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[2].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                           return false;
                         }
                       }
                     } else {
-                      validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/2/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                      validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/2/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                       return false;
                     }
                   }
                 }
               } else {
-                validate24.errors = [{ instancePath, schemaPath: "#/allOf/2/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                validate28.errors = [{ instancePath, schemaPath: "#/allOf/2/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                 return false;
               }
             }
@@ -1378,7 +1494,7 @@ var require_validators = __commonJS({
               vErrors.push(err11);
             }
             errors++;
-            validate24.errors = vErrors;
+            validate28.errors = vErrors;
             return false;
           }
           var valid0 = _errs25 === errors;
@@ -1420,7 +1536,7 @@ var require_validators = __commonJS({
                       if (valid18) {
                         if (data12.bands !== void 0 && func0.call(data12, "bands")) {
                           const _errs44 = errors;
-                          if (!func27(data12.bands, schema43.allOf[3].if.properties.main.properties.bands.const)) {
+                          if (!func27(data12.bands, schema46.allOf[3].if.properties.main.properties.bands.const)) {
                             const err13 = {};
                             if (vErrors === null) {
                               vErrors = [err13];
@@ -1474,20 +1590,20 @@ var require_validators = __commonJS({
                     if (errors === _errs47) {
                       if (data15 && typeof data15 == "object" && !Array.isArray(data15)) {
                         if (data15.permissions !== void 0 && func0.call(data15, "permissions")) {
-                          const vSchema3 = schema43.allOf[3].then.properties.manifest.properties.permissions.enum;
+                          const vSchema3 = schema46.allOf[3].then.properties.manifest.properties.permissions.enum;
                           if (!func27(data15.permissions, vSchema3[0])) {
-                            validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/3/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[3].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                            validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/3/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[3].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                             return false;
                           }
                         }
                       } else {
-                        validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/3/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                        validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/3/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                         return false;
                       }
                     }
                   }
                 } else {
-                  validate24.errors = [{ instancePath, schemaPath: "#/allOf/3/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                  validate28.errors = [{ instancePath, schemaPath: "#/allOf/3/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                   return false;
                 }
               }
@@ -1507,7 +1623,7 @@ var require_validators = __commonJS({
                 vErrors.push(err16);
               }
               errors++;
-              validate24.errors = vErrors;
+              validate28.errors = vErrors;
               return false;
             }
             var valid0 = _errs37 === errors;
@@ -1549,7 +1665,7 @@ var require_validators = __commonJS({
                         if (valid23) {
                           if (data17.bands !== void 0 && func0.call(data17, "bands")) {
                             const _errs57 = errors;
-                            if (!func27(data17.bands, schema43.allOf[4].if.properties.main.properties.bands.const)) {
+                            if (!func27(data17.bands, schema46.allOf[4].if.properties.main.properties.bands.const)) {
                               const err18 = {};
                               if (vErrors === null) {
                                 vErrors = [err18];
@@ -1603,20 +1719,20 @@ var require_validators = __commonJS({
                       if (errors === _errs60) {
                         if (data20 && typeof data20 == "object" && !Array.isArray(data20)) {
                           if (data20.permissions !== void 0 && func0.call(data20, "permissions")) {
-                            const vSchema4 = schema43.allOf[4].then.properties.manifest.properties.permissions.enum;
+                            const vSchema4 = schema46.allOf[4].then.properties.manifest.properties.permissions.enum;
                             if (!func27(data20.permissions, vSchema4[0])) {
-                              validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/4/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[4].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                              validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/4/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[4].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                               return false;
                             }
                           }
                         } else {
-                          validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/4/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                          validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/4/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                           return false;
                         }
                       }
                     }
                   } else {
-                    validate24.errors = [{ instancePath, schemaPath: "#/allOf/4/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                    validate28.errors = [{ instancePath, schemaPath: "#/allOf/4/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                     return false;
                   }
                 }
@@ -1636,7 +1752,7 @@ var require_validators = __commonJS({
                   vErrors.push(err21);
                 }
                 errors++;
-                validate24.errors = vErrors;
+                validate28.errors = vErrors;
                 return false;
               }
               var valid0 = _errs50 === errors;
@@ -1746,20 +1862,20 @@ var require_validators = __commonJS({
                           if (data25 && typeof data25 == "object" && !Array.isArray(data25)) {
                             if (data25.permissions !== void 0 && func0.call(data25, "permissions")) {
                               let data26 = data25.permissions;
-                              const vSchema5 = schema43.allOf[5].then.properties.manifest.properties.permissions.enum;
+                              const vSchema5 = schema46.allOf[5].then.properties.manifest.properties.permissions.enum;
                               if (!(func27(data26, vSchema5[0]) || func27(data26, vSchema5[1]))) {
-                                validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/5/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema43.allOf[5].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
+                                validate28.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/allOf/5/then/properties/manifest/properties/permissions/enum", keyword: "enum", params: { allowedValues: schema46.allOf[5].then.properties.manifest.properties.permissions.enum }, message: "must be equal to one of the allowed values" }];
                                 return false;
                               }
                             }
                           } else {
-                            validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/5/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                            validate28.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/allOf/5/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                             return false;
                           }
                         }
                       }
                     } else {
-                      validate24.errors = [{ instancePath, schemaPath: "#/allOf/5/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                      validate28.errors = [{ instancePath, schemaPath: "#/allOf/5/then/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
                       return false;
                     }
                   }
@@ -1779,7 +1895,7 @@ var require_validators = __commonJS({
                     vErrors.push(err27);
                   }
                   errors++;
-                  validate24.errors = vErrors;
+                  validate28.errors = vErrors;
                   return false;
                 }
                 var valid0 = _errs63 === errors;
@@ -1802,13 +1918,13 @@ var require_validators = __commonJS({
         if (data && typeof data == "object" && !Array.isArray(data)) {
           let missing0;
           if ((data.schemaVersion === void 0 || !func0.call(data, "schemaVersion")) && (missing0 = "schemaVersion") || (data.manifest === void 0 || !func0.call(data, "manifest")) && (missing0 = "manifest") || (data.main === void 0 || !func0.call(data, "main")) && (missing0 = "main")) {
-            validate24.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+            validate28.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
             return false;
           } else {
             const _errs77 = errors;
             for (const key0 of Object.keys(data)) {
               if (!(key0 === "schemaVersion" || key0 === "manifest" || key0 === "main" || key0 === "extensions")) {
-                validate24.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+                validate28.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
                 return false;
                 break;
               }
@@ -1817,7 +1933,7 @@ var require_validators = __commonJS({
               if (data.schemaVersion !== void 0 && func0.call(data, "schemaVersion")) {
                 const _errs78 = errors;
                 if ("1.0.0" !== data.schemaVersion) {
-                  validate24.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
+                  validate28.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
                   return false;
                 }
                 var valid31 = _errs78 === errors;
@@ -2168,7 +2284,7 @@ var require_validators = __commonJS({
                                           let data38 = data37[i0];
                                           const _errs102 = errors;
                                           if (!(data38 === "wifi" || data38 === "subghz")) {
-                                            const err51 = { instancePath: instancePath + "/main/bands/" + i0, schemaPath: "#/properties/main/oneOf/1/properties/bands/items/enum", keyword: "enum", params: { allowedValues: schema43.properties.main.oneOf[1].properties.bands.items.enum }, message: "must be equal to one of the allowed values" };
+                                            const err51 = { instancePath: instancePath + "/main/bands/" + i0, schemaPath: "#/properties/main/oneOf/1/properties/bands/items/enum", keyword: "enum", params: { allowedValues: schema46.properties.main.oneOf[1].properties.bands.items.enum }, message: "must be equal to one of the allowed values" };
                                             if (vErrors === null) {
                                               vErrors = [err51];
                                             } else {
@@ -2422,7 +2538,7 @@ var require_validators = __commonJS({
                         vErrors.push(err66);
                       }
                       errors++;
-                      validate24.errors = vErrors;
+                      validate28.errors = vErrors;
                       return false;
                     } else {
                       errors = _errs81;
@@ -2441,8 +2557,8 @@ var require_validators = __commonJS({
                   if (valid31) {
                     if (data.extensions !== void 0 && func0.call(data, "extensions")) {
                       const _errs113 = errors;
-                      if (!validate26(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
-                        vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
+                      if (!validate30(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
+                        vErrors = vErrors === null ? validate30.errors : vErrors.concat(validate30.errors);
                         errors = vErrors.length;
                       }
                       var valid31 = _errs113 === errors;
@@ -2455,19 +2571,314 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate24.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate28.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate24.errors = vErrors;
+      validate28.errors = vErrors;
       return errors === 0;
     }
-    validate24.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    exports.release = validate28;
-    function validate30(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate28.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    function validate24(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+      ;
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate30.evaluated;
+      const evaluated0 = validate24.evaluated;
+      if (evaluated0.dynamicProps) {
+        evaluated0.props = void 0;
+      }
+      if (evaluated0.dynamicItems) {
+        evaluated0.items = void 0;
+      }
+      if (!(data && typeof data == "object" && !Array.isArray(data))) {
+        validate24.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+        return false;
+      }
+      const _errs1 = errors;
+      let valid0 = true;
+      const _errs2 = errors;
+      if (data && typeof data == "object" && !Array.isArray(data)) {
+        let missing0;
+        if ((data.main === void 0 || !func0.call(data, "main")) && (missing0 = "main")) {
+          const err0 = {};
+          if (vErrors === null) {
+            vErrors = [err0];
+          } else {
+            vErrors.push(err0);
+          }
+          errors++;
+        } else {
+          if (data.main !== void 0 && func0.call(data, "main")) {
+            let data0 = data.main;
+            const _errs3 = errors;
+            if (errors === _errs3) {
+              if (data0 && typeof data0 == "object" && !Array.isArray(data0)) {
+                let missing1;
+                if ((data0.type === void 0 || !func0.call(data0, "type")) && (missing1 = "type")) {
+                  const err1 = {};
+                  if (vErrors === null) {
+                    vErrors = [err1];
+                  } else {
+                    vErrors.push(err1);
+                  }
+                  errors++;
+                } else {
+                  if (data0.type !== void 0 && func0.call(data0, "type")) {
+                    if ("workshop" !== data0.type) {
+                      const err2 = {};
+                      if (vErrors === null) {
+                        vErrors = [err2];
+                      } else {
+                        vErrors.push(err2);
+                      }
+                      errors++;
+                    }
+                  }
+                }
+              } else {
+                const err3 = {};
+                if (vErrors === null) {
+                  vErrors = [err3];
+                } else {
+                  vErrors.push(err3);
+                }
+                errors++;
+              }
+            }
+          }
+        }
+      }
+      var _valid0 = _errs2 === errors;
+      errors = _errs1;
+      if (vErrors !== null) {
+        if (_errs1) {
+          vErrors.length = _errs1;
+        } else {
+          vErrors = null;
+        }
+      }
+      let ifClause0;
+      if (_valid0) {
+        const _errs6 = errors;
+        if (data && typeof data == "object" && !Array.isArray(data)) {
+          let missing2;
+          if ((data.schemaVersion === void 0 || !func0.call(data, "schemaVersion")) && (missing2 = "schemaVersion") || (data.manifest === void 0 || !func0.call(data, "manifest")) && (missing2 = "manifest") || (data.main === void 0 || !func0.call(data, "main")) && (missing2 = "main")) {
+            validate24.errors = [{ instancePath, schemaPath: "#/then/required", keyword: "required", params: { missingProperty: missing2 }, message: "must have required property '" + missing2 + "'" }];
+            return false;
+          } else {
+            const _errs7 = errors;
+            for (const key0 of Object.keys(data)) {
+              if (!(key0 === "schemaVersion" || key0 === "manifest" || key0 === "main" || key0 === "extensions")) {
+                validate24.errors = [{ instancePath, schemaPath: "#/then/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+                return false;
+                break;
+              }
+            }
+            if (_errs7 === errors) {
+              if (data.schemaVersion !== void 0 && func0.call(data, "schemaVersion")) {
+                const _errs8 = errors;
+                if ("1.0.0" !== data.schemaVersion) {
+                  validate24.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/then/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
+                  return false;
+                }
+                var valid3 = _errs8 === errors;
+              } else {
+                var valid3 = true;
+              }
+              if (valid3) {
+                if (data.manifest !== void 0 && func0.call(data, "manifest")) {
+                  let data3 = data.manifest;
+                  const _errs9 = errors;
+                  if (!validate20(data3, { instancePath: instancePath + "/manifest", parentData: data, parentDataProperty: "manifest", rootData, dynamicAnchors })) {
+                    vErrors = vErrors === null ? validate20.errors : vErrors.concat(validate20.errors);
+                    errors = vErrors.length;
+                  }
+                  if (errors === _errs9) {
+                    if (data3 && typeof data3 == "object" && !Array.isArray(data3)) {
+                      if (data3.permissions !== void 0 && func0.call(data3, "permissions")) {
+                        const _errs11 = errors;
+                        if (!func27(data3.permissions, schema43.then.properties.manifest.properties.permissions.const)) {
+                          validate24.errors = [{ instancePath: instancePath + "/manifest/permissions", schemaPath: "#/then/properties/manifest/properties/permissions/const", keyword: "const", params: { allowedValue: schema43.then.properties.manifest.properties.permissions.const }, message: "must be equal to constant" }];
+                          return false;
+                        }
+                        var valid4 = _errs11 === errors;
+                      } else {
+                        var valid4 = true;
+                      }
+                      if (valid4) {
+                        if (data3.sdk !== void 0 && func0.call(data3, "sdk")) {
+                          const _errs12 = errors;
+                          if ("^1.1.0" !== data3.sdk) {
+                            validate24.errors = [{ instancePath: instancePath + "/manifest/sdk", schemaPath: "#/then/properties/manifest/properties/sdk/const", keyword: "const", params: { allowedValue: "^1.1.0" }, message: "must be equal to constant" }];
+                            return false;
+                          }
+                          var valid4 = _errs12 === errors;
+                        } else {
+                          var valid4 = true;
+                        }
+                        if (valid4) {
+                          if (data3.runtime !== void 0 && func0.call(data3, "runtime")) {
+                            const _errs13 = errors;
+                            if ("^1.1.0" !== data3.runtime) {
+                              validate24.errors = [{ instancePath: instancePath + "/manifest/runtime", schemaPath: "#/then/properties/manifest/properties/runtime/const", keyword: "const", params: { allowedValue: "^1.1.0" }, message: "must be equal to constant" }];
+                              return false;
+                            }
+                            var valid4 = _errs13 === errors;
+                          } else {
+                            var valid4 = true;
+                          }
+                          if (valid4) {
+                            if (data3.boards !== void 0 && func0.call(data3, "boards")) {
+                              const _errs14 = errors;
+                              if (!func27(data3.boards, schema43.then.properties.manifest.properties.boards.const)) {
+                                validate24.errors = [{ instancePath: instancePath + "/manifest/boards", schemaPath: "#/then/properties/manifest/properties/boards/const", keyword: "const", params: { allowedValue: schema43.then.properties.manifest.properties.boards.const }, message: "must be equal to constant" }];
+                                return false;
+                              }
+                              var valid4 = _errs14 === errors;
+                            } else {
+                              var valid4 = true;
+                            }
+                            if (valid4) {
+                              if (data3.modes !== void 0 && func0.call(data3, "modes")) {
+                                const _errs15 = errors;
+                                if (!func27(data3.modes, schema43.then.properties.manifest.properties.modes.const)) {
+                                  validate24.errors = [{ instancePath: instancePath + "/manifest/modes", schemaPath: "#/then/properties/manifest/properties/modes/const", keyword: "const", params: { allowedValue: schema43.then.properties.manifest.properties.modes.const }, message: "must be equal to constant" }];
+                                  return false;
+                                }
+                                var valid4 = _errs15 === errors;
+                              } else {
+                                var valid4 = true;
+                              }
+                            }
+                          }
+                        }
+                      }
+                    } else {
+                      validate24.errors = [{ instancePath: instancePath + "/manifest", schemaPath: "#/then/properties/manifest/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                      return false;
+                    }
+                  }
+                  var valid3 = _errs9 === errors;
+                } else {
+                  var valid3 = true;
+                }
+                if (valid3) {
+                  if (data.main !== void 0 && func0.call(data, "main")) {
+                    let data9 = data.main;
+                    const _errs16 = errors;
+                    if (errors === _errs16) {
+                      if (data9 && typeof data9 == "object" && !Array.isArray(data9)) {
+                        let missing3;
+                        if ((data9.type === void 0 || !func0.call(data9, "type")) && (missing3 = "type") || (data9.activity === void 0 || !func0.call(data9, "activity")) && (missing3 = "activity")) {
+                          validate24.errors = [{ instancePath: instancePath + "/main", schemaPath: "#/then/properties/main/required", keyword: "required", params: { missingProperty: missing3 }, message: "must have required property '" + missing3 + "'" }];
+                          return false;
+                        } else {
+                          const _errs18 = errors;
+                          for (const key1 of Object.keys(data9)) {
+                            if (!(key1 === "type" || key1 === "activity")) {
+                              validate24.errors = [{ instancePath: instancePath + "/main", schemaPath: "#/then/properties/main/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key1 }, message: "must NOT have additional properties" }];
+                              return false;
+                              break;
+                            }
+                          }
+                          if (_errs18 === errors) {
+                            if (data9.type !== void 0 && func0.call(data9, "type")) {
+                              const _errs19 = errors;
+                              if ("workshop" !== data9.type) {
+                                validate24.errors = [{ instancePath: instancePath + "/main/type", schemaPath: "#/then/properties/main/properties/type/const", keyword: "const", params: { allowedValue: "workshop" }, message: "must be equal to constant" }];
+                                return false;
+                              }
+                              var valid5 = _errs19 === errors;
+                            } else {
+                              var valid5 = true;
+                            }
+                            if (valid5) {
+                              if (data9.activity !== void 0 && func0.call(data9, "activity")) {
+                                let data11 = data9.activity;
+                                const _errs20 = errors;
+                                if (typeof data11 !== "string") {
+                                  validate24.errors = [{ instancePath: instancePath + "/main/activity", schemaPath: "#/then/properties/main/properties/activity/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                                  return false;
+                                }
+                                if (!(data11 === "relay" || data11 === "resistor" || data11 === "morse" || data11 === "pixel" || data11 === "focus" || data11 === "cargo" || data11 === "led" || data11 === "antenna" || data11 === "display" || data11 === "duel" || data11 === "uart" || data11 === "score" || data11 === "bits" || data11 === "orbit" || data11 === "lapse" || data11 === "logic")) {
+                                  validate24.errors = [{ instancePath: instancePath + "/main/activity", schemaPath: "#/then/properties/main/properties/activity/enum", keyword: "enum", params: { allowedValues: schema43.then.properties.main.properties.activity.enum }, message: "must be equal to one of the allowed values" }];
+                                  return false;
+                                }
+                                var valid5 = _errs20 === errors;
+                              } else {
+                                var valid5 = true;
+                              }
+                            }
+                          }
+                        }
+                      } else {
+                        validate24.errors = [{ instancePath: instancePath + "/main", schemaPath: "#/then/properties/main/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+                        return false;
+                      }
+                    }
+                    var valid3 = _errs16 === errors;
+                  } else {
+                    var valid3 = true;
+                  }
+                  if (valid3) {
+                    if (data.extensions !== void 0 && func0.call(data, "extensions")) {
+                      const _errs22 = errors;
+                      if (!validate26(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
+                        vErrors = vErrors === null ? validate26.errors : vErrors.concat(validate26.errors);
+                        errors = vErrors.length;
+                      }
+                      var valid3 = _errs22 === errors;
+                    } else {
+                      var valid3 = true;
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+        var _valid0 = _errs6 === errors;
+        valid0 = _valid0;
+        if (valid0) {
+          var props0 = true;
+        }
+        ifClause0 = "then";
+      } else {
+        const _errs23 = errors;
+        if (!validate28(data, { instancePath, parentData, parentDataProperty, rootData, dynamicAnchors })) {
+          vErrors = vErrors === null ? validate28.errors : vErrors.concat(validate28.errors);
+          errors = vErrors.length;
+        }
+        var _valid0 = _errs23 === errors;
+        valid0 = _valid0;
+        if (valid0) {
+          if (props0 !== true) {
+            props0 = true;
+          }
+        }
+        ifClause0 = "else";
+      }
+      if (!valid0) {
+        const err4 = { instancePath, schemaPath: "#/if", keyword: "if", params: { failingKeyword: ifClause0 }, message: 'must match "' + ifClause0 + '" schema' };
+        if (vErrors === null) {
+          vErrors = [err4];
+        } else {
+          vErrors.push(err4);
+        }
+        errors++;
+        validate24.errors = vErrors;
+        return false;
+      }
+      validate24.errors = vErrors;
+      evaluated0.props = props0;
+      return errors === 0;
+    }
+    validate24.evaluated = { "dynamicProps": true, "dynamicItems": false };
+    exports.release = validate33;
+    function validate35(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+      let vErrors = null;
+      let errors = 0;
+      const evaluated0 = validate35.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -2477,7 +2888,7 @@ var require_validators = __commonJS({
       if (errors === 0) {
         if (data && typeof data == "object" && !Array.isArray(data)) {
           if (Object.keys(data).length > 8) {
-            validate30.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
+            validate35.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
             return false;
           } else {
             for (const key0 of Object.keys(data)) {
@@ -2533,7 +2944,7 @@ var require_validators = __commonJS({
                   vErrors.push(err4);
                 }
                 errors++;
-                validate30.errors = vErrors;
+                validate35.errors = vErrors;
                 return false;
                 break;
               }
@@ -2545,21 +2956,21 @@ var require_validators = __commonJS({
                 if (errors === _errs5) {
                   if (typeof data0 === "string") {
                     if (func79(data0) > 128) {
-                      validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
+                      validate35.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
                       return false;
                     } else {
                       if (func79(data0) < 1) {
-                        validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                        validate35.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                         return false;
                       } else {
                         if (!pattern6.test(data0)) {
-                          validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                          validate35.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
                           return false;
                         }
                       }
                     }
                   } else {
-                    validate30.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                    validate35.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                     return false;
                   }
                 }
@@ -2571,21 +2982,21 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate30.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate35.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate30.errors = vErrors;
+      validate35.errors = vErrors;
       return errors === 0;
     }
-    validate30.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    var pattern21 = new RegExp("^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$", "u");
-    var pattern22 = new RegExp("^[0-9a-f]{64}$", "u");
-    function validate28(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate35.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    var pattern23 = new RegExp("^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$", "u");
+    var pattern24 = new RegExp("^[0-9a-f]{64}$", "u");
+    function validate33(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       ;
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate28.evaluated;
+      const evaluated0 = validate33.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -2596,13 +3007,13 @@ var require_validators = __commonJS({
         if (data && typeof data == "object" && !Array.isArray(data)) {
           let missing0;
           if ((data.schemaVersion === void 0 || !func0.call(data, "schemaVersion")) && (missing0 = "schemaVersion") || (data.manifest === void 0 || !func0.call(data, "manifest")) && (missing0 = "manifest") || (data.path === void 0 || !func0.call(data, "path")) && (missing0 = "path") || (data.size === void 0 || !func0.call(data, "size")) && (missing0 = "size") || (data.sha256 === void 0 || !func0.call(data, "sha256")) && (missing0 = "sha256")) {
-            validate28.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+            validate33.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
             return false;
           } else {
             const _errs1 = errors;
             for (const key0 of Object.keys(data)) {
               if (!(key0 === "schemaVersion" || key0 === "manifest" || key0 === "path" || key0 === "size" || key0 === "sha256" || key0 === "extensions")) {
-                validate28.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+                validate33.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
                 return false;
                 break;
               }
@@ -2611,7 +3022,7 @@ var require_validators = __commonJS({
               if (data.schemaVersion !== void 0 && func0.call(data, "schemaVersion")) {
                 const _errs2 = errors;
                 if ("1.0.0" !== data.schemaVersion) {
-                  validate28.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
+                  validate33.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
                   return false;
                 }
                 var valid0 = _errs2 === errors;
@@ -2636,21 +3047,21 @@ var require_validators = __commonJS({
                     if (errors === _errs4) {
                       if (typeof data2 === "string") {
                         if (func79(data2) > 96) {
-                          validate28.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/maxLength", keyword: "maxLength", params: { limit: 96 }, message: "must NOT have more than 96 characters" }];
+                          validate33.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/maxLength", keyword: "maxLength", params: { limit: 96 }, message: "must NOT have more than 96 characters" }];
                           return false;
                         } else {
                           if (func79(data2) < 1) {
-                            validate28.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                            validate33.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                             return false;
                           } else {
-                            if (!pattern21.test(data2)) {
-                              validate28.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/pattern", keyword: "pattern", params: { pattern: "^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$" }, message: 'must match pattern "^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$"' }];
+                            if (!pattern23.test(data2)) {
+                              validate33.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/pattern", keyword: "pattern", params: { pattern: "^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$" }, message: 'must match pattern "^[a-z0-9][a-z0-9_-]*(?:\\.[a-z0-9_-]+)*\\.fcp\\.json$"' }];
                               return false;
                             }
                           }
                         }
                       } else {
-                        validate28.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                        validate33.errors = [{ instancePath: instancePath + "/path", schemaPath: "#/properties/path/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                         return false;
                       }
                     }
@@ -2663,17 +3074,17 @@ var require_validators = __commonJS({
                       let data3 = data.size;
                       const _errs6 = errors;
                       if (!(typeof data3 == "number" && (!(data3 % 1) && !isNaN(data3)) && isFinite(data3))) {
-                        validate28.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/type", keyword: "type", params: { type: "integer" }, message: "must be integer" }];
+                        validate33.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/type", keyword: "type", params: { type: "integer" }, message: "must be integer" }];
                         return false;
                       }
                       if (errors === _errs6) {
                         if (typeof data3 == "number" && isFinite(data3)) {
                           if (data3 > 16384 || isNaN(data3)) {
-                            validate28.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/maximum", keyword: "maximum", params: { comparison: "<=", limit: 16384 }, message: "must be <= 16384" }];
+                            validate33.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/maximum", keyword: "maximum", params: { comparison: "<=", limit: 16384 }, message: "must be <= 16384" }];
                             return false;
                           } else {
                             if (data3 < 1 || isNaN(data3)) {
-                              validate28.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/minimum", keyword: "minimum", params: { comparison: ">=", limit: 1 }, message: "must be >= 1" }];
+                              validate33.errors = [{ instancePath: instancePath + "/size", schemaPath: "#/properties/size/minimum", keyword: "minimum", params: { comparison: ">=", limit: 1 }, message: "must be >= 1" }];
                               return false;
                             }
                           }
@@ -2690,21 +3101,21 @@ var require_validators = __commonJS({
                         if (errors === _errs8) {
                           if (typeof data4 === "string") {
                             if (func79(data4) > 64) {
-                              validate28.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
+                              validate33.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
                               return false;
                             } else {
                               if (func79(data4) < 1) {
-                                validate28.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                                validate33.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                                 return false;
                               } else {
-                                if (!pattern22.test(data4)) {
-                                  validate28.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/pattern", keyword: "pattern", params: { pattern: "^[0-9a-f]{64}$" }, message: 'must match pattern "^[0-9a-f]{64}$"' }];
+                                if (!pattern24.test(data4)) {
+                                  validate33.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/pattern", keyword: "pattern", params: { pattern: "^[0-9a-f]{64}$" }, message: 'must match pattern "^[0-9a-f]{64}$"' }];
                                   return false;
                                 }
                               }
                             }
                           } else {
-                            validate28.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                            validate33.errors = [{ instancePath: instancePath + "/sha256", schemaPath: "#/properties/sha256/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                             return false;
                           }
                         }
@@ -2715,8 +3126,8 @@ var require_validators = __commonJS({
                       if (valid0) {
                         if (data.extensions !== void 0 && func0.call(data, "extensions")) {
                           const _errs10 = errors;
-                          if (!validate30(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
-                            vErrors = vErrors === null ? validate30.errors : vErrors.concat(validate30.errors);
+                          if (!validate35(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
+                            vErrors = vErrors === null ? validate35.errors : vErrors.concat(validate35.errors);
                             errors = vErrors.length;
                           }
                           var valid0 = _errs10 === errors;
@@ -2731,19 +3142,19 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate28.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate33.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate28.errors = vErrors;
+      validate33.errors = vErrors;
       return errors === 0;
     }
-    validate28.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    exports.catalog = validate32;
-    function validate34(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate33.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    exports.catalog = validate37;
+    function validate39(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate34.evaluated;
+      const evaluated0 = validate39.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -2753,7 +3164,7 @@ var require_validators = __commonJS({
       if (errors === 0) {
         if (data && typeof data == "object" && !Array.isArray(data)) {
           if (Object.keys(data).length > 8) {
-            validate34.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
+            validate39.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
             return false;
           } else {
             for (const key0 of Object.keys(data)) {
@@ -2809,7 +3220,7 @@ var require_validators = __commonJS({
                   vErrors.push(err4);
                 }
                 errors++;
-                validate34.errors = vErrors;
+                validate39.errors = vErrors;
                 return false;
                 break;
               }
@@ -2821,21 +3232,21 @@ var require_validators = __commonJS({
                 if (errors === _errs5) {
                   if (typeof data0 === "string") {
                     if (func79(data0) > 128) {
-                      validate34.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
+                      validate39.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
                       return false;
                     } else {
                       if (func79(data0) < 1) {
-                        validate34.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                        validate39.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                         return false;
                       } else {
                         if (!pattern6.test(data0)) {
-                          validate34.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                          validate39.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
                           return false;
                         }
                       }
                     }
                   } else {
-                    validate34.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                    validate39.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                     return false;
                   }
                 }
@@ -2847,19 +3258,19 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate34.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate39.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate34.errors = vErrors;
+      validate39.errors = vErrors;
       return errors === 0;
     }
-    validate34.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    function validate32(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate39.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    function validate37(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       ;
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate32.evaluated;
+      const evaluated0 = validate37.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -2870,13 +3281,13 @@ var require_validators = __commonJS({
         if (data && typeof data == "object" && !Array.isArray(data)) {
           let missing0;
           if ((data.schemaVersion === void 0 || !func0.call(data, "schemaVersion")) && (missing0 = "schemaVersion") || (data.id === void 0 || !func0.call(data, "id")) && (missing0 = "id") || (data.name === void 0 || !func0.call(data, "name")) && (missing0 = "name") || (data.publisher === void 0 || !func0.call(data, "publisher")) && (missing0 = "publisher") || (data.source === void 0 || !func0.call(data, "source")) && (missing0 = "source") || (data.releases === void 0 || !func0.call(data, "releases")) && (missing0 = "releases")) {
-            validate32.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+            validate37.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
             return false;
           } else {
             const _errs1 = errors;
             for (const key0 of Object.keys(data)) {
               if (!(key0 === "schemaVersion" || key0 === "id" || key0 === "name" || key0 === "publisher" || key0 === "source" || key0 === "releases" || key0 === "extensions")) {
-                validate32.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+                validate37.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
                 return false;
                 break;
               }
@@ -2885,7 +3296,7 @@ var require_validators = __commonJS({
               if (data.schemaVersion !== void 0 && func0.call(data, "schemaVersion")) {
                 const _errs2 = errors;
                 if ("1.0.0" !== data.schemaVersion) {
-                  validate32.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
+                  validate37.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
                   return false;
                 }
                 var valid0 = _errs2 === errors;
@@ -2900,21 +3311,21 @@ var require_validators = __commonJS({
                   if (errors === _errs4) {
                     if (typeof data1 === "string") {
                       if (func79(data1) > 64) {
-                        validate32.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
+                        validate37.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
                         return false;
                       } else {
                         if (func79(data1) < 1) {
-                          validate32.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                          validate37.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                           return false;
                         } else {
                           if (!pattern4.test(data1)) {
-                            validate32.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$" }, message: 'must match pattern "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"' }];
+                            validate37.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$" }, message: 'must match pattern "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)+$"' }];
                             return false;
                           }
                         }
                       }
                     } else {
-                      validate32.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                      validate37.errors = [{ instancePath: instancePath + "/id", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/id/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                       return false;
                     }
                   }
@@ -2929,21 +3340,21 @@ var require_validators = __commonJS({
                     if (errors === _errs6) {
                       if (typeof data2 === "string") {
                         if (func79(data2) > 64) {
-                          validate32.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
+                          validate37.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/maxLength", keyword: "maxLength", params: { limit: 64 }, message: "must NOT have more than 64 characters" }];
                           return false;
                         } else {
                           if (func79(data2) < 1) {
-                            validate32.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                            validate37.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                             return false;
                           } else {
                             if (!pattern6.test(data2)) {
-                              validate32.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                              validate37.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
                               return false;
                             }
                           }
                         }
                       } else {
-                        validate32.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                        validate37.errors = [{ instancePath: instancePath + "/name", schemaPath: "#/properties/name/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                         return false;
                       }
                     }
@@ -2958,21 +3369,21 @@ var require_validators = __commonJS({
                       if (errors === _errs8) {
                         if (typeof data3 === "string") {
                           if (func79(data3) > 80) {
-                            validate32.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/maxLength", keyword: "maxLength", params: { limit: 80 }, message: "must NOT have more than 80 characters" }];
+                            validate37.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/maxLength", keyword: "maxLength", params: { limit: 80 }, message: "must NOT have more than 80 characters" }];
                             return false;
                           } else {
                             if (func79(data3) < 1) {
-                              validate32.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                              validate37.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                               return false;
                             } else {
                               if (!pattern6.test(data3)) {
-                                validate32.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                                validate37.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
                                 return false;
                               }
                             }
                           }
                         } else {
-                          validate32.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                          validate37.errors = [{ instancePath: instancePath + "/publisher", schemaPath: "#/properties/publisher/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                           return false;
                         }
                       }
@@ -2988,21 +3399,21 @@ var require_validators = __commonJS({
                         if (errors === _errs11) {
                           if (typeof data4 === "string") {
                             if (func79(data4) > 200) {
-                              validate32.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/maxLength", keyword: "maxLength", params: { limit: 200 }, message: "must NOT have more than 200 characters" }];
+                              validate37.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/maxLength", keyword: "maxLength", params: { limit: 200 }, message: "must NOT have more than 200 characters" }];
                               return false;
                             } else {
                               if (func79(data4) < 1) {
-                                validate32.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                                validate37.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                                 return false;
                               } else {
                                 if (!pattern9.test(data4)) {
-                                  validate32.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/pattern", keyword: "pattern", params: { pattern: "^https://[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+/[a-zA-Z0-9_-][a-zA-Z0-9._/-]*$" }, message: 'must match pattern "^https://[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+/[a-zA-Z0-9_-][a-zA-Z0-9._/-]*$"' }];
+                                  validate37.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/pattern", keyword: "pattern", params: { pattern: "^https://[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+/[a-zA-Z0-9_-][a-zA-Z0-9._/-]*$" }, message: 'must match pattern "^https://[a-zA-Z0-9-]+(?:\\.[a-zA-Z0-9-]+)+/[a-zA-Z0-9_-][a-zA-Z0-9._/-]*$"' }];
                                   return false;
                                 }
                               }
                             }
                           } else {
-                            validate32.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                            validate37.errors = [{ instancePath: instancePath + "/source", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/source/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                             return false;
                           }
                         }
@@ -3017,19 +3428,19 @@ var require_validators = __commonJS({
                           if (errors === _errs13) {
                             if (Array.isArray(data5)) {
                               if (data5.length > 64) {
-                                validate32.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/maxItems", keyword: "maxItems", params: { limit: 64 }, message: "must NOT have more than 64 items" }];
+                                validate37.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/maxItems", keyword: "maxItems", params: { limit: 64 }, message: "must NOT have more than 64 items" }];
                                 return false;
                               } else {
                                 if (data5.length < 0) {
-                                  validate32.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/minItems", keyword: "minItems", params: { limit: 0 }, message: "must NOT have fewer than 0 items" }];
+                                  validate37.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/minItems", keyword: "minItems", params: { limit: 0 }, message: "must NOT have fewer than 0 items" }];
                                   return false;
                                 } else {
                                   var valid3 = true;
                                   const len0 = data5.length;
                                   for (let i0 = 0; i0 < len0; i0++) {
                                     const _errs15 = errors;
-                                    if (!validate28(data5[i0], { instancePath: instancePath + "/releases/" + i0, parentData: data5, parentDataProperty: i0, rootData, dynamicAnchors })) {
-                                      vErrors = vErrors === null ? validate28.errors : vErrors.concat(validate28.errors);
+                                    if (!validate33(data5[i0], { instancePath: instancePath + "/releases/" + i0, parentData: data5, parentDataProperty: i0, rootData, dynamicAnchors })) {
+                                      vErrors = vErrors === null ? validate33.errors : vErrors.concat(validate33.errors);
                                       errors = vErrors.length;
                                     }
                                     var valid3 = _errs15 === errors;
@@ -3040,7 +3451,7 @@ var require_validators = __commonJS({
                                 }
                               }
                             } else {
-                              validate32.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                              validate37.errors = [{ instancePath: instancePath + "/releases", schemaPath: "#/properties/releases/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
                               return false;
                             }
                           }
@@ -3051,8 +3462,8 @@ var require_validators = __commonJS({
                         if (valid0) {
                           if (data.extensions !== void 0 && func0.call(data, "extensions")) {
                             const _errs16 = errors;
-                            if (!validate34(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
-                              vErrors = vErrors === null ? validate34.errors : vErrors.concat(validate34.errors);
+                            if (!validate39(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
+                              vErrors = vErrors === null ? validate39.errors : vErrors.concat(validate39.errors);
                               errors = vErrors.length;
                             }
                             var valid0 = _errs16 === errors;
@@ -3068,19 +3479,19 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate32.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate37.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate32.errors = vErrors;
+      validate37.errors = vErrors;
       return errors === 0;
     }
-    validate32.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    exports.capabilities = validate36;
-    function validate37(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate37.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    exports.capabilities = validate41;
+    function validate42(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate37.evaluated;
+      const evaluated0 = validate42.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -3090,7 +3501,7 @@ var require_validators = __commonJS({
       if (errors === 0) {
         if (data && typeof data == "object" && !Array.isArray(data)) {
           if (Object.keys(data).length > 8) {
-            validate37.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
+            validate42.errors = [{ instancePath, schemaPath: "#/maxProperties", keyword: "maxProperties", params: { limit: 8 }, message: "must NOT have more than 8 properties" }];
             return false;
           } else {
             for (const key0 of Object.keys(data)) {
@@ -3146,7 +3557,7 @@ var require_validators = __commonJS({
                   vErrors.push(err4);
                 }
                 errors++;
-                validate37.errors = vErrors;
+                validate42.errors = vErrors;
                 return false;
                 break;
               }
@@ -3158,21 +3569,21 @@ var require_validators = __commonJS({
                 if (errors === _errs5) {
                   if (typeof data0 === "string") {
                     if (func79(data0) > 128) {
-                      validate37.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
+                      validate42.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/maxLength", keyword: "maxLength", params: { limit: 128 }, message: "must NOT have more than 128 characters" }];
                       return false;
                     } else {
                       if (func79(data0) < 1) {
-                        validate37.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                        validate42.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                         return false;
                       } else {
                         if (!pattern6.test(data0)) {
-                          validate37.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
+                          validate42.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/pattern", keyword: "pattern", params: { pattern: "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$" }, message: 'must match pattern "^[^\\s\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069][^\\x00-\\x1f\\x7f-\\x9f\\u2028-\\u202e\\u2066-\\u2069]*$"' }];
                           return false;
                         }
                       }
                     }
                   } else {
-                    validate37.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                    validate42.errors = [{ instancePath: instancePath + "/" + key1.replace(/~/g, "~0").replace(/\//g, "~1"), schemaPath: "#/additionalProperties/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                     return false;
                   }
                 }
@@ -3184,19 +3595,19 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate37.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate42.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate37.errors = vErrors;
+      validate42.errors = vErrors;
       return errors === 0;
     }
-    validate37.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
-    function validate36(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
+    validate42.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    function validate41(data, { instancePath = "", parentData, parentDataProperty, rootData = data, dynamicAnchors = {} } = {}) {
       ;
       let vErrors = null;
       let errors = 0;
-      const evaluated0 = validate36.evaluated;
+      const evaluated0 = validate41.evaluated;
       if (evaluated0.dynamicProps) {
         evaluated0.props = void 0;
       }
@@ -3207,13 +3618,13 @@ var require_validators = __commonJS({
         if (data && typeof data == "object" && !Array.isArray(data)) {
           let missing0;
           if ((data.schemaVersion === void 0 || !func0.call(data, "schemaVersion")) && (missing0 = "schemaVersion") || (data.runtime === void 0 || !func0.call(data, "runtime")) && (missing0 = "runtime") || (data.sdk === void 0 || !func0.call(data, "sdk")) && (missing0 = "sdk") || (data.board === void 0 || !func0.call(data, "board")) && (missing0 = "board") || (data.mode === void 0 || !func0.call(data, "mode")) && (missing0 = "mode") || (data.permissions === void 0 || !func0.call(data, "permissions")) && (missing0 = "permissions")) {
-            validate36.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
+            validate41.errors = [{ instancePath, schemaPath: "#/required", keyword: "required", params: { missingProperty: missing0 }, message: "must have required property '" + missing0 + "'" }];
             return false;
           } else {
             const _errs1 = errors;
             for (const key0 of Object.keys(data)) {
               if (!(key0 === "schemaVersion" || key0 === "runtime" || key0 === "sdk" || key0 === "board" || key0 === "mode" || key0 === "permissions" || key0 === "extensions")) {
-                validate36.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
+                validate41.errors = [{ instancePath, schemaPath: "#/additionalProperties", keyword: "additionalProperties", params: { additionalProperty: key0 }, message: "must NOT have additional properties" }];
                 return false;
                 break;
               }
@@ -3222,7 +3633,7 @@ var require_validators = __commonJS({
               if (data.schemaVersion !== void 0 && func0.call(data, "schemaVersion")) {
                 const _errs2 = errors;
                 if ("1.0.0" !== data.schemaVersion) {
-                  validate36.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
+                  validate41.errors = [{ instancePath: instancePath + "/schemaVersion", schemaPath: "#/properties/schemaVersion/const", keyword: "const", params: { allowedValue: "1.0.0" }, message: "must be equal to constant" }];
                   return false;
                 }
                 var valid0 = _errs2 === errors;
@@ -3237,21 +3648,21 @@ var require_validators = __commonJS({
                   if (errors === _errs4) {
                     if (typeof data1 === "string") {
                       if (func79(data1) > 17) {
-                        validate36.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/maxLength", keyword: "maxLength", params: { limit: 17 }, message: "must NOT have more than 17 characters" }];
+                        validate41.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/maxLength", keyword: "maxLength", params: { limit: 17 }, message: "must NOT have more than 17 characters" }];
                         return false;
                       } else {
                         if (func79(data1) < 1) {
-                          validate36.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                          validate41.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                           return false;
                         } else {
                           if (!pattern5.test(data1)) {
-                            validate36.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/pattern", keyword: "pattern", params: { pattern: "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$" }, message: 'must match pattern "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$"' }];
+                            validate41.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/pattern", keyword: "pattern", params: { pattern: "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$" }, message: 'must match pattern "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$"' }];
                             return false;
                           }
                         }
                       }
                     } else {
-                      validate36.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                      validate41.errors = [{ instancePath: instancePath + "/runtime", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                       return false;
                     }
                   }
@@ -3267,21 +3678,21 @@ var require_validators = __commonJS({
                     if (errors === _errs7) {
                       if (typeof data2 === "string") {
                         if (func79(data2) > 17) {
-                          validate36.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/maxLength", keyword: "maxLength", params: { limit: 17 }, message: "must NOT have more than 17 characters" }];
+                          validate41.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/maxLength", keyword: "maxLength", params: { limit: 17 }, message: "must NOT have more than 17 characters" }];
                           return false;
                         } else {
                           if (func79(data2) < 1) {
-                            validate36.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                            validate41.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                             return false;
                           } else {
                             if (!pattern5.test(data2)) {
-                              validate36.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/pattern", keyword: "pattern", params: { pattern: "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$" }, message: 'must match pattern "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$"' }];
+                              validate41.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/pattern", keyword: "pattern", params: { pattern: "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$" }, message: 'must match pattern "^(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})\\.(?:0|[1-9][0-9]{0,4})$"' }];
                               return false;
                             }
                           }
                         }
                       } else {
-                        validate36.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                        validate41.errors = [{ instancePath: instancePath + "/sdk", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/version/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                         return false;
                       }
                     }
@@ -3297,21 +3708,21 @@ var require_validators = __commonJS({
                       if (errors === _errs10) {
                         if (typeof data3 === "string") {
                           if (func79(data3) > 48) {
-                            validate36.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/maxLength", keyword: "maxLength", params: { limit: 48 }, message: "must NOT have more than 48 characters" }];
+                            validate41.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/maxLength", keyword: "maxLength", params: { limit: 48 }, message: "must NOT have more than 48 characters" }];
                             return false;
                           } else {
                             if (func79(data3) < 1) {
-                              validate36.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
+                              validate41.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/minLength", keyword: "minLength", params: { limit: 1 }, message: "must NOT have fewer than 1 characters" }];
                               return false;
                             } else {
                               if (!pattern15.test(data3)) {
-                                validate36.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9-]*$" }, message: 'must match pattern "^[a-z][a-z0-9-]*$"' }];
+                                validate41.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/pattern", keyword: "pattern", params: { pattern: "^[a-z][a-z0-9-]*$" }, message: 'must match pattern "^[a-z][a-z0-9-]*$"' }];
                                 return false;
                               }
                             }
                           }
                         } else {
-                          validate36.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
+                          validate41.errors = [{ instancePath: instancePath + "/board", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/board/type", keyword: "type", params: { type: "string" }, message: "must be string" }];
                           return false;
                         }
                       }
@@ -3330,7 +3741,7 @@ var require_validators = __commonJS({
                         }
                         var valid4 = _errs13 === errors;
                         if (valid4) {
-                          validate36.errors = [{ instancePath: instancePath + "/board", schemaPath: "#/properties/board/not", keyword: "not", params: {}, message: "must NOT be valid" }];
+                          validate41.errors = [{ instancePath: instancePath + "/board", schemaPath: "#/properties/board/not", keyword: "not", params: {}, message: "must NOT be valid" }];
                           return false;
                         } else {
                           errors = _errs12;
@@ -3352,7 +3763,7 @@ var require_validators = __commonJS({
                         let data4 = data.mode;
                         const _errs14 = errors;
                         if (!(data4 === "local" || data4 === "hybrid")) {
-                          validate36.errors = [{ instancePath: instancePath + "/mode", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/mode/enum", keyword: "enum", params: { allowedValues: schema39.enum }, message: "must be equal to one of the allowed values" }];
+                          validate41.errors = [{ instancePath: instancePath + "/mode", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/mode/enum", keyword: "enum", params: { allowedValues: schema39.enum }, message: "must be equal to one of the allowed values" }];
                           return false;
                         }
                         var valid0 = _errs14 === errors;
@@ -3367,11 +3778,11 @@ var require_validators = __commonJS({
                           if (errors === _errs17) {
                             if (Array.isArray(data5)) {
                               if (data5.length > 4) {
-                                validate36.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/maxItems", keyword: "maxItems", params: { limit: 4 }, message: "must NOT have more than 4 items" }];
+                                validate41.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/maxItems", keyword: "maxItems", params: { limit: 4 }, message: "must NOT have more than 4 items" }];
                                 return false;
                               } else {
                                 if (data5.length < 0) {
-                                  validate36.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/minItems", keyword: "minItems", params: { limit: 0 }, message: "must NOT have fewer than 0 items" }];
+                                  validate41.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/minItems", keyword: "minItems", params: { limit: 0 }, message: "must NOT have fewer than 0 items" }];
                                   return false;
                                 } else {
                                   var valid7 = true;
@@ -3380,7 +3791,7 @@ var require_validators = __commonJS({
                                     let data6 = data5[i0];
                                     const _errs19 = errors;
                                     if (!(data6 === "signal.wifi" || data6 === "signal.subghz" || data6 === "player.sd" || data6 === "controller.input")) {
-                                      validate36.errors = [{ instancePath: instancePath + "/permissions/" + i0, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/items/enum", keyword: "enum", params: { allowedValues: schema40.items.enum }, message: "must be equal to one of the allowed values" }];
+                                      validate41.errors = [{ instancePath: instancePath + "/permissions/" + i0, schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/items/enum", keyword: "enum", params: { allowedValues: schema40.items.enum }, message: "must be equal to one of the allowed values" }];
                                       return false;
                                     }
                                     var valid7 = _errs19 === errors;
@@ -3395,7 +3806,7 @@ var require_validators = __commonJS({
                                       outer0: for (; i1--; ) {
                                         for (j0 = i1; j0--; ) {
                                           if (func27(data5[i1], data5[j0])) {
-                                            validate36.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/uniqueItems", keyword: "uniqueItems", params: { i: i1, j: j0 }, message: "must NOT have duplicate items (items ## " + j0 + " and " + i1 + " are identical)" }];
+                                            validate41.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/uniqueItems", keyword: "uniqueItems", params: { i: i1, j: j0 }, message: "must NOT have duplicate items (items ## " + j0 + " and " + i1 + " are identical)" }];
                                             return false;
                                             break outer0;
                                           }
@@ -3406,7 +3817,7 @@ var require_validators = __commonJS({
                                 }
                               }
                             } else {
-                              validate36.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
+                              validate41.errors = [{ instancePath: instancePath + "/permissions", schemaPath: "https://raw.githubusercontent.com/gl0wa/flippercast-sdk/main/schemas/1.0.0/common.json#/$defs/permissions/type", keyword: "type", params: { type: "array" }, message: "must be array" }];
                               return false;
                             }
                           }
@@ -3417,8 +3828,8 @@ var require_validators = __commonJS({
                         if (valid0) {
                           if (data.extensions !== void 0 && func0.call(data, "extensions")) {
                             const _errs20 = errors;
-                            if (!validate37(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
-                              vErrors = vErrors === null ? validate37.errors : vErrors.concat(validate37.errors);
+                            if (!validate42(data.extensions, { instancePath: instancePath + "/extensions", parentData: data, parentDataProperty: "extensions", rootData, dynamicAnchors })) {
+                              vErrors = vErrors === null ? validate42.errors : vErrors.concat(validate42.errors);
                               errors = vErrors.length;
                             }
                             var valid0 = _errs20 === errors;
@@ -3434,14 +3845,14 @@ var require_validators = __commonJS({
             }
           }
         } else {
-          validate36.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
+          validate41.errors = [{ instancePath, schemaPath: "#/type", keyword: "type", params: { type: "object" }, message: "must be object" }];
           return false;
         }
       }
-      validate36.errors = vErrors;
+      validate41.errors = vErrors;
       return errors === 0;
     }
-    validate36.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
+    validate41.evaluated = { "props": true, "dynamicProps": false, "dynamicItems": false };
   }
 });
 
