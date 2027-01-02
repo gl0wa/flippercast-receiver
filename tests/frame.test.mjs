@@ -95,6 +95,11 @@ test('hybrid startup reaches CAF start and maps queue jumps to TV keys', async (
   post({v:1,type:'request',action:'player',command:'play',id:'sd'})
   assert.equal(loaded.media.contentType,'audio/mpeg')
   assert.equal(loaded.autoplay,true)
+  for (const type of ['PAUSE','PLAY']) {
+    const command = {type}
+    assert.equal(handlers.get(type)(command),command)
+  }
+  assert.deepEqual(keys,[])
   disconnect({senderId:'bridge'})
   assert.equal(stopped,1)
   post(data)

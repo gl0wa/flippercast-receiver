@@ -141,7 +141,10 @@ script.onload = () => {
   // CAF exposes QUEUE_NEXT/PREV constants, but registering interceptors for
   // those names throws before start(). Queue skips arrive as QUEUE_UPDATE.
   for (const key of ['PLAY', 'PAUSE']) {
-    player.setMessageInterceptor(caf.messages.MessageType[key], () => {
+    player.setMessageInterceptor(caf.messages.MessageType[key], (request) => {
+      // PlayerManager.play() and pause() also use these interceptors. Routing
+      // an active command back through the iframe would create a feedback loop.
+      if (active) return request
       deliver({ v: 1, type: 'input', key: key.toLowerCase() })
       return null
     })
