@@ -68,7 +68,9 @@ function openView({manifest,main}, ui) {
       guide.textContent = demo ? 'Simulated readings · Choose Sample to add a reading. Back clears the chart.' :
         expired ? 'No reply yet. Check the TV connection on your Flipper, then select Sample again.' :
         waiting ? (band === 'wifi' ? 'Sample requested. Waiting for the Wi-Fi board.' :
-          'On your Flipper, open TV remote and hold OK when you see Sub-GHz sample.') :
+          'On your Flipper, hold OK in TV remote. Then confirm Sample for one reading.') :
+        !last && ui.hybrid ? (band === 'wifi' ? 'Press OK on Sample to scan nearby Wi-Fi channels with your board.' :
+          'Press OK on Sample. Your Flipper will ask before taking a reading.') :
         !last ? (band === 'wifi' ? 'On your paired Flipper, choose Wi-Fi survey. A compatible Wi-Fi board is required.' :
           'On your paired Flipper, choose Sub-GHz RSSI and press OK for one reading.') :
         age >= 15 ? 'This reading is over 15 seconds old. Choose Sample to refresh it.' :
@@ -663,6 +665,7 @@ function openView({manifest,main}, ui) {
     }
   }
   function controller() {
+    const noBoardBLE = ui.hybrid && ui.board === 'esp32-s2';
     const slots = Array.from({length:main.players}, (_,i) => ({
       name:'P' + (i+1),path:'',last:0,dir:null,axes:[0,0,0,0],buttons:0,
       status:box('good'),panel:box('slot'),lights:box('lights'),dots:[box('dot'),box('dot')]
@@ -696,7 +699,8 @@ function openView({manifest,main}, ui) {
       if (game) gameMode(false);
       game = null;
       slots.forEach(drawSlot);
-      const help = demo ? 'Keyboard demo · Arrow keys for P1 and WASD for P2. Hardware pairing is unavailable here.' :
+      const help = noBoardBLE ? 'Use the Flipper arrows for P1. The ESP32-S2 has no Bluetooth for a second controller.' :
+        demo ? 'Keyboard demo · Arrow keys for P1 and WASD for P2. Hardware pairing is unavailable here.' :
         window.LocalTV ? 'Pair a gamepad in TV settings for P2. Pair P2 here needs a Bluetooth board. ESP32-S2 has no Bluetooth.' :
         'Pair P2 and Forget P2 control a compatible Bluetooth board. Pair TV gamepads in TV settings.';
       stage.replaceChildren(slotsBox,actions,status,text(help));
@@ -717,8 +721,8 @@ function openView({manifest,main}, ui) {
       } else if (deadline) actions.append(button('cancel','Cancel pairing',() => {cancel();hub();}));
       else {
         if (slots.length >= 2) {
-          actions.append(button('game','Play Star Chase',start),
-            button('pair','Pair P2',() => {pending='pair';hub();}),
+          actions.append(button('game','Play Star Chase',start));
+          if (!noBoardBLE) actions.append(button('pair','Pair P2',() => {pending='pair';hub();}),
             button('forget','Forget P2',() => {pending='forget';hub();}));
         }
         actions.append(exit());
@@ -726,7 +730,8 @@ function openView({manifest,main}, ui) {
       showStatus(); focusOn(actions.firstChild.id.slice(2));
     }
     function showStatus() {
-      status.textContent = pending ? (pending === 'pair' ? 'Ask your Flipper to pair a second controller?' : 'Ask your Flipper to forget the saved P2 controller?') :
+      status.textContent = noBoardBLE ? 'Select Play Star Chase to start. The lights above show gamepad input only.' :
+        pending ? (pending === 'pair' ? 'Ask your Flipper to pair a second controller?' : 'Ask your Flipper to forget the saved P2 controller?') :
         deadline ? 'Looking for P2 · ' + Math.ceil((deadline-Date.now())/1000) + ' s · Hold OK in TV remote on your Flipper to review.' :
         lastResponse || (ble ? 'Board Bluetooth · ' + ble : demo ? 'Select Play Star Chase to start a two-player game.' :
           'These lights show gamepads only. You can play as P1 with the TV remote or your Flipper.');
