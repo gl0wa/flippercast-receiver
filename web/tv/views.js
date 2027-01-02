@@ -5,7 +5,7 @@ function openView({manifest,main}, ui) {
   const stage = box('stage');
   // The offline playground embeds the TV in a srcdoc frame with simulated inputs.
   const demo = location.href === 'about:srcdoc';
-  const keyboard = demo || (location.protocol === 'file:' && parent === window);
+  const desktop = !ui.hybrid;
   view.append(box('spread',title(manifest.name),label(preview ? 'Private preview' : manifest.author)),stage);
   const exit = () => button('exit','Back',back);
   const noop = () => {};
@@ -19,7 +19,7 @@ function openView({manifest,main}, ui) {
     const result = box('result','–');
     const description = count === 1 ? 'One ' + sides + '-sided die' : count + ' dice · ' + sides + ' sides each';
     const recent = text(description);
-    const key = ui.hybrid || window.LocalTV ? 'OK' : 'Enter';
+    const key = desktop ? 'Enter' : 'OK';
     const prompt = text('Press ' + key + ' to roll.');
     const summary = label('Ready');
     result.setAttribute('role','status');
@@ -82,18 +82,17 @@ function openView({manifest,main}, ui) {
       // Keep focus while waiting so OK works immediately after a reply or timeout.
       scan.setAttribute('aria-disabled',String(waiting));
       scan.textContent = waiting ? 'Waiting · ' + remaining + ' s' : expired ? 'Retry' : last ? 'Sample again' : 'Sample';
-      const idle = demo || ui.hybrid ? 'Ready to sample' : 'Waiting for device';
+      const idle = demo || ui.hybrid ? 'Ready to sample' : 'Waiting for simulator';
       current.textContent = !last ? (expired ? 'No reply' : waiting ? 'Sample requested' : idle) : (age >= 15 ? 'Stale · ' : '') +
         (last.peak === null ? 'No networks found' : last.peak + ' dBm') + ' · ' + age + 's ago';
       current.className = age >= 15 || expired ? 'warning' : last ? 'good' : '';
       const hint = demo ? 'Simulated readings · Choose Sample to add a reading. Back clears the chart.' :
+        desktop && (expired || waiting || !last) ? 'Sample requests a reading from a simulator. This browser cannot scan nearby signals.' :
         expired ? 'No reply. Check the TV connection on your Flipper, then select Retry.' :
         waiting ? (band === 'wifi' ? 'Sample requested. Waiting for the Wi-Fi board.' :
           'On your Flipper, hold OK in TV remote. Then confirm Sample for one reading.') :
-        !last && ui.hybrid ? (band === 'wifi' ? 'Press OK on Sample to scan nearby Wi-Fi channels with your board.' :
+        !last ? (band === 'wifi' ? 'Press OK on Sample to scan nearby Wi-Fi channels with your board.' :
           'Press OK on Sample. Your Flipper will ask before taking a reading.') :
-        !last ? (band === 'wifi' ? 'On your paired Flipper, choose Wi-Fi survey. A compatible Wi-Fi board is required.' :
-          'On your paired Flipper, choose Sub-GHz RSSI and press OK for one reading.') :
         age >= 15 ? 'This reading is at least 15 seconds old. Select Sample again to refresh it.' :
         last.peak === null ? 'No access points on channels 1–14. Move closer to a router and sample again.' :
         'Taller orange bars mean a stronger signal. Newest on the right. Back clears the chart.';
@@ -195,7 +194,7 @@ function openView({manifest,main}, ui) {
 
   function player() {
     const clock = n => Math.floor(n/60) + ':' + String(Math.floor(n%60)).padStart(2,'0');
-    if (new URLSearchParams(location.search).get('mode') === 'hybrid') return music();
+    if (ui.hybrid) return music();
 
     const audio = new Audio();
     const files = document.getElementById('tracks');
@@ -217,23 +216,21 @@ function openView({manifest,main}, ui) {
       artUrl = null;
       cover.replaceChildren(original);
     }
-    const source = button('sd','Choose on Flipper',() => {
-      if (demo) return notice('This demo has no Flipper SD card. Choose Open local MP3s.');
-      notice('On your Flipper, open TV remote and hold OK when Choose MP3 appears.');
+    const source = button('sd','Request test tracks',() => {
+      notice('Request sent to the simulator. You can also open local MP3s.');
       request('player',{command:'list'});
     });
     const filesButton = button('files','Open local MP3s', () => files.click());
     const playback = box('');
     progress.setAttribute('aria-label','Track position');
     stage.append(box('player',cover,box('copy',now,meta,playback)),
-      row(source,filesButton,exit()),queue);
-    const empty = demo ? 'Select Open local MP3s to play files from this computer. The demo has no Flipper SD card.' :
-      'On your Flipper, open TV remote. When Choose MP3 appears, hold OK and select a file. Approve playback on the TV.';
+      row(filesButton,...(demo ? [] : [source]),exit()),queue);
+    const empty = 'Select Open local MP3s to play files from this computer. Use Google Cast to browse your Flipper’s microSD card.';
     let message = '';
     function update() {
       const t = track();
       now.textContent = t?.title || (t ? 'Untitled track' : 'Choose an MP3');
-      meta.textContent = message || (t ? [t.file ? 'Local file' : 'Flipper SD', (index+1) + ' of ' + tracks.length,
+      meta.textContent = message || (t ? [t.file ? 'Local file' : 'Simulator', (index+1) + ' of ' + tracks.length,
         t.artist].filter(Boolean).join(' · ') : empty);
       progress.max = duration || 1;
       progress.value = position;
@@ -287,7 +284,7 @@ function openView({manifest,main}, ui) {
     }
     function control(command,at) {
       const t = track();
-      if (!t) return notice('Choose an MP3 on your Flipper or open a local file first.');
+      if (!t) return notice('Open a local MP3 or load test tracks first.');
       if (command === 'seek' && !duration) return notice('Wait for the track length before skipping.');
       message = '';
       if (!t.file) return request('player',{command,id:t.id,position:at ?? position});
@@ -306,7 +303,7 @@ function openView({manifest,main}, ui) {
       queue.replaceChildren(...tracks.map((_,i) => button('track' + i,'',() => choose(i,true),'track')));
       index = 0;
       choose(0,false,true);
-      focusOn(tracks.length ? 'play' : 'sd');
+      focusOn(tracks.length ? 'play' : 'files');
     }
     files.onchange = () => {
       const list = Array.from(files.files).filter(f => /\.mp3$/i.test(f.name));
@@ -333,14 +330,14 @@ function openView({manifest,main}, ui) {
           id:t.id,title:t.title,artist:typeof t.artist === 'string' ? t.artist.slice(0,100) : '',
           duration:valid(t.duration,0,86400) ? t.duration : 0
         }));
-        if (!list.length && url) return notice('No SD tracks received. Your local queue is still open.');
+        if (!list.length && url) return notice('No test tracks received. Your local queue is still open.');
         load(list);
         if (!list.length) {
-          message = 'No SD track received. On your Flipper, choose Stream MP3 and select a file, or open a local MP3 here.';
+          message = 'No test tracks received. Open a local MP3 to try the player.';
           update();
         }
       } else if (data.type === 'player' && track() && !url && data.id === track().id) {
-        if (data.error) { playing = false; message = 'Stream stopped. On your Flipper, open Stream MP3 and select the file again.'; }
+        if (data.error) { playing = false; message = 'Stream stopped. Retry playback or open a local MP3.'; }
         else if (data.ended) return change(1);
         else {
           message = '';
@@ -358,7 +355,7 @@ function openView({manifest,main}, ui) {
       else return false;
       return true;
     };
-    update(); focusOn(demo ? 'files' : 'sd');
+    update(); focusOn('files');
 
     // Cast owns the media URL. The renderer only handles titles and opaque IDs.
     function music() {
@@ -748,7 +745,6 @@ function openView({manifest,main}, ui) {
   }
   function controller() {
     const noBoardBLE = ui.hybrid && ui.board === 'esp32-s2';
-    const desktop = !ui.hybrid && !window.LocalTV;
     const slots = Array.from({length:main.players}, (_,i) => ({
       name:'P' + (i+1),path:'',last:0,dir:null,axes:[0,0,0,0],buttons:0,
       status:box('good'),panel:box('slot'),lights:box('lights'),dots:[box('dot'),box('dot')]
@@ -791,7 +787,6 @@ function openView({manifest,main}, ui) {
       slots.forEach(drawSlot);
       const help = noBoardBLE ? 'Use the Flipper arrows for P1. ESP32-S2 has no Bluetooth for P2.' :
         desktop ? 'P1 uses the arrow keys. P2 can join with WASD. The lights show gamepad input only.' :
-        window.LocalTV ? 'Pair a gamepad in TV settings for P2. Pair P2 here needs a Bluetooth board. ESP32-S2 has no Bluetooth.' :
         'Pair P2 and Forget P2 control a compatible Bluetooth board. Pair TV gamepads in TV settings.';
       stage.replaceChildren(slotsBox,actions,status,box('',help));
       actions.replaceChildren();
@@ -809,7 +804,7 @@ function openView({manifest,main}, ui) {
       else {
         if (slots.length >= 2) {
           actions.append(button('game','Play Star Chase',start));
-          if (!noBoardBLE && !demo) actions.append(button('pair','Pair P2',() => {pending='pair';hub();}),
+          if (ui.hybrid && !noBoardBLE) actions.append(button('pair','Pair P2',() => {pending='pair';hub();}),
             button('forget','Forget P2',() => {pending='forget';hub();}));
         }
         actions.append(exit());
@@ -900,7 +895,7 @@ function openView({manifest,main}, ui) {
         if (data.connected === false) sample(data.player-1,'',[0,0,0,0],0);
         else if (data.connected === true && Array.isArray(data.axes) && data.axes.length === 4 &&
           data.axes.every(n => valid(n,-1000,1000)) && Number.isInteger(data.buttons) && valid(data.buttons,0,255)) {
-          sample(data.player-1,window.LocalTV ? 'Gamepad input' : 'Bridge',data.axes,data.buttons);
+          sample(data.player-1,desktop ? 'Simulator' : 'Bridge',data.axes,data.buttons);
         }
       }
     };
@@ -919,7 +914,7 @@ function openView({manifest,main}, ui) {
       let pads = [];
       try { pads = Array.from(navigator.getGamepads?.() || []).filter(p => p?.connected && p.mapping === 'standard'); } catch {}
       slots.forEach((s,i) => {
-        const pad = window.LocalTV ? null : pads[i];
+        const pad = pads[i];
         if (pad) {
           const axes = [0,1,2,3].map(n => Math.round((pad.axes[n] || 0)*1000));
           const held = n => !!pad.buttons[n]?.pressed;
@@ -938,7 +933,7 @@ function openView({manifest,main}, ui) {
     canvas.setAttribute('aria-label',manifest.name + '. ' + manifest.description);
     canvas.tabIndex=0;
     const keys=['left','up','down','right','ok'];
-    const device = keyboard ? 'Enter' : 'OK';
+    const device = desktop ? 'Enter' : 'OK';
     const pad=row(...keys.map((k,i) => {
       const b=button('activity-'+k,['←','↑','↓','→',device][i],()=>app.input(k));
       b.setAttribute('aria-label',k);

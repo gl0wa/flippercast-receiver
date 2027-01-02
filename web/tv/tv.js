@@ -5,14 +5,13 @@
   const parse = (kind, object) => sdk.parse(kind, bytes(JSON.stringify(object)));
   const mode = new URLSearchParams(location.search).get('mode') === 'hybrid' ? 'hybrid' : 'local';
   const hybrid = mode === 'hybrid';
-  const android = mode === 'local' && location.origin === 'https://appassets.androidplatform.net';
-  const desktop = mode === 'local' && !android;
+  const desktop = !hybrid;
   let explicitCapabilities = false;
   const defaultCapabilities = () => ({schemaVersion:'1.0.0', sdk:'1.1.0', runtime:'1.1.0', mode,
     board:'browser', permissions:['signal.wifi','player.sd','controller.input',...(hybrid ? ['signal.subghz'] : [])]});
   let capabilities = defaultCapabilities();
   const get = id => document.getElementById(id);
-  get('mode').textContent = mode === 'local' ? 'Local mode' : 'Hybrid Cast';
+  get('mode').textContent = hybrid ? 'Google Cast' : 'Browser preview';
   const view = get('view');
   const nav = get('nav');
   const post = (type, fields = {}) => {
@@ -70,7 +69,7 @@
     const next = {...library, ...changes};
     if (!hybrid && !memoryOnly) {
       try { localStorage.setItem(key, JSON.stringify(next)); }
-      catch { throw Error('Cannot save. Free TV storage and retry. The previous version is unchanged.'); }
+      catch { throw Error('Cannot save. Free browser storage and retry. The previous version is unchanged.'); }
     }
     library = next;
   }
@@ -256,6 +255,7 @@
     commit({installs});
     refreshLibrary();
   }
+  const installTarget = () => memoryOnly ? ' for session' : hybrid ? ' on TV' : ' in browser';
   function locationOf(item) {
     if (!bundled(item)) return item.sessionOnly ? 'Session only' : 'On TV';
     const hash = item.release.sha256;
@@ -270,12 +270,13 @@
     return [item.sourceKind, name, status].filter(Boolean).join(' · ');
   }
   function explain(reason) {
-    if (hybrid && reason === 'Missing capability signal.subghz') return 'This connection cannot send Sub-GHz readings. Connect a Flipper with Sub-GHz support.';
-    if (reason === 'Missing capability signal.subghz') return 'Connect a Flipper that can send Sub-GHz readings. Open Sub-GHz RSSI on your Flipper and press OK.';
+    if (reason === 'Missing capability signal.subghz') return hybrid ?
+      'This connection cannot send Sub-GHz readings. Connect a Flipper with Sub-GHz support.' :
+      'Sub-GHz readings require Google Cast or a simulator that provides them.';
     if (reason === 'Missing capability signal.wifi') return 'Connect a board that can scan Wi-Fi channels.';
     if (reason === 'Missing capability controller.input') return 'This setup cannot send controller input.';
     if (reason === 'Missing capability player.sd') return 'This setup cannot stream audio from a microSD card.';
-    if (reason.startsWith('Unsupported mode')) return mode === 'hybrid' ? 'This app does not support Hybrid Cast.' : 'This app needs Hybrid Cast.';
+    if (reason.startsWith('Unsupported mode')) return hybrid ? 'This app does not support Google Cast.' : 'This app needs Google Cast.';
     if (reason.startsWith('Unsupported board')) return 'This app does not support your board (' + capabilities.board + ').';
     return reason;
   }
@@ -288,9 +289,9 @@
   }
   const tips = {
     controller: 'Play Star Chase with a friend or test your gamepad buttons and sticks.',
-    player: hybrid ? 'Browse MP3s on your Flipper microSD card and play them on the TV.' : 'Choose an MP3 on your Flipper and play it through the TV.',
-    wifi: 'See which 2.4 GHz channels are busy around you. Bring a Wi-Fi board.',
-    subghz: 'Watch signal strength change as you press a button on your own remote.',
+    player: hybrid ? 'Browse MP3s on your Flipper microSD card and play them on the TV.' : 'Open local MP3s to try the player in your browser.',
+    wifi: hybrid ? 'See which 2.4 GHz channels are busy around you. Bring a Wi-Fi board.' : 'Preview Wi-Fi channel counts with simulated readings.',
+    subghz: hybrid ? 'Watch signal strength change as you press a button on your own remote.' : 'Preview signal strength with simulated Sub-GHz readings.',
     action: 'Try a roll without installing. No extra hardware needed.'
   };
   function credit(item) {
@@ -476,8 +477,7 @@
   }
   function hints(active, backLabel) {
     const hint = (key, action) => box('hint', el('kbd','',key),action);
-    const help = hybrid ? 'Flipper Zero  ·  Hold Back for menu' :
-      android ? 'Hold OK on TV remote to pair' : 'Keyboard controls';
+    const help = hybrid ? 'Flipper Zero  ·  Hold Back for menu' : 'Keyboard controls';
     const browse = screen === 'discover' || screen === 'installed';
     const back = backLabel || (browse && (filter || category !== 'all') ? 'Clear filters' :
       screen === 'discover' ? 'Tabs' : ['installed','sources','updates'].includes(screen) ? 'Discover' :
@@ -495,24 +495,19 @@
       nav.append(button(name, title, () => home(name,name === tab ? lastCard : undefined), name === tab ? 'active' : ''));
     }
     nav.append(button('guide','Controls',showGuide));
-    // The local host opens its own protected panel. No web event approves pairing.
-    if (android) nav.append(button('pair-device','Pair a device',() => post('pairMenu'),'pair-device'));
   }
   function showGuide() {
     const close = () => home(tab,'guide');
     reset('controls',close);
     const guide = (name, body) => box('guide-step',box('name',name),text(body));
     view.append(title('What controls the TV?'), box('panel guide',
-      guide(hybrid ? 'Flipper Zero' : android ? 'TV remote' : 'Keyboard',
+      guide(hybrid ? 'Flipper Zero' : 'Keyboard',
         hybrid ? 'Use the arrows, OK and Back on your Flipper. Some Cast TVs only send playback buttons.' :
-        android ? 'Move the orange outline with the arrows. Press the round centre button to select. Press Back to return.' :
         'Use the arrow keys to move, Enter to select and Escape to go back. Click inside the TV first.'),
-      guide(android ? 'Pair a phone or Flipper' : hybrid ? 'Keep your apps' : 'Try a game',
-        android ? 'Hold the centre button on the TV remote for one second. Choose Phone or Flipper Zero. Compare the codes and approve with the TV remote.' :
+      guide(hybrid ? 'Keep your apps' : 'Try a game',
         hybrid ? 'Open an app. Press Back for details, then choose Pin to Flipper. Find it under Installed next time.' :
         'Open Controller Hub and choose Play Star Chase. Use arrows for player 1 and W A S D for player 2.'),
-      guide(android ? 'After pairing' : hybrid ? 'Leave or stop casting' : 'Make your own',
-        android ? 'On your phone, open Remote to play or Studio to make an app. On your Flipper, open TV remote. Hold Back on the Flipper to leave.' :
+      guide(hybrid ? 'Leave or stop casting' : 'Make your own',
         hybrid ? 'Hold Back on your Flipper for the menu. Choose TV remote to return, or Stop session to disconnect.' :
         'Build and test an app in FlipperCast Studio. Export the files to keep a copy.')),
       button('back','Back',close));
@@ -538,7 +533,7 @@
       (active ? [active] : all).flatMap(s => s.catalog.releases.map(r => itemOf(s,r)));
     if (category !== 'all') items = items.filter(i => i.release.manifest.category === category ||
       (category === 'games' && builtIn(i) === 'controller'));
-    const installedTitle = hybrid ? 'Pinned & installed' : memoryOnly ? 'Installed this session' : 'Installed on TV';
+    const installedTitle = hybrid ? 'Pinned & installed' : memoryOnly ? 'Installed this session' : 'Installed in this browser';
     const header = box('spread',title(tab === 'installed' ? installedTitle : 'Browse apps'));
     if (tab === 'discover') header.append(button('filter', (active?.catalog.name || 'All sources') + '  ↻', () => {
       const n = all.indexOf(active) + 1;
@@ -597,7 +592,7 @@
       const versions = old ? version(old) + ' → ' + version(item) : version(item);
       const reason = failure?.message || problems(item).join(' · ');
       const saved = old && same(item,old) && savedVersion(old)?.release.sha256 === item.release.sha256;
-      const action = failure ? 'Retry' : reason ? 'Unavailable' : saved ? 'Saved on TV' : item.raw ? 'Review' : 'File needed';
+      const action = failure ? 'Retry' : reason ? 'Unavailable' : saved ? 'Saved version' : item.raw ? 'Review' : 'File needed';
       const card = button(id,box('summary',box('name',m.name + ' · ' + versions),
         text(provenance(item)),box('warning',reason)), () => details(failure?.rollback ? old : item),'sourceRow change');
       if (builtIn(item) === 'controller') {
@@ -672,7 +667,7 @@
     }
     if (!conflict && !reasons.length && (!old || updates(item)) && saved?.release.sha256 !== release.sha256) {
       const retry = failure && !failure.rollback;
-      const install = bundled(item) ? 'Pin to Flipper' : memoryOnly ? 'Install for session' : 'Install on TV';
+      const install = bundled(item) ? 'Pin to Flipper' : 'Install' + installTarget();
       const action = old ? 'Update to ' + version(item) : install;
       options.append(button('install',retry ? 'Retry ' + (old ? 'update' : 'install') : action,
         () => consent(retry ? failure.item : item,back,reopen)));
@@ -686,7 +681,7 @@
           () => consent(saved,back,reopen,true)));
       }
       options.append(button('remove','Remove', () => confirm('Remove ' + old.release.manifest.name + '?', bundled(old) ? 'Remove the pin from Flipper microSD. You can still open this app in Discover.' :
-        saved ? 'This removes the installed and saved versions from the TV.' : 'This removes the app from the TV. You can install it again from its catalogue.', () => {
+        saved ? 'This removes the installed and saved versions.' : 'You can install the app again from its catalogue.', () => {
         changeInstall(old);
         if (bundled(old)) pinCommand('remove',old);
         dismiss(old);
@@ -757,11 +752,12 @@
     const pin = bundled(item);
     const action = pin ? 'Pin' : rollback ? updates(item) ? 'Restore' : 'Roll back' : old ? 'Update' : 'Install';
     const change = old ? version(old) + ' → ' + version(item) : version(item);
-    const storage = memoryOnly ? 'Available for this session only.' : 'Save this package on this TV for future Cast sessions.';
+    const storage = memoryOnly ? 'Available for this session only.' : hybrid ?
+      'Save this package on this TV for future Cast sessions.' : 'This preview saves the app in this browser only.';
     const trust = item.sourceId ? 'Only continue if you trust the publisher. A matching file cannot prove who made it.' :
       'No catalogue to check against. Only approve files you recognise.';
     const description = pin ? 'Save this app’s fingerprint on Flipper microSD. No media or device information is saved.' :
-      (hybrid ? storage + '\n' : '') + trust;
+      storage + '\n' + trust;
     confirm(action + ' ' + m.name + ' · ' + change + '?',
       credit(item) + '   ·   ' + provenance(item) +
       (old ? '\nCurrent permissions · ' + permissions(old.release.manifest) : '') +
@@ -791,8 +787,9 @@
         dismiss(item);
         details(installed(m.id),back);
         if (pin) notice('Saving pin to Flipper microSD…');
-        else notice(version(item) + (memoryOnly || installed(m.id).sessionOnly ? ' ready for this session only' : ' installed on this TV'));
-      },cancel,item,action + (pin ? ' to Flipper' : memoryOnly ? ' for session' : ' on TV'));
+        else notice(version(item) + (memoryOnly || installed(m.id).sessionOnly ? ' ready for this session only' :
+          hybrid ? ' installed on this TV' : ' installed in this browser'));
+      },cancel,item,action + (pin ? ' to Flipper' : installTarget()));
   }
   async function launch(item,back,preview = false) {
     const m = item.release.manifest;
@@ -814,10 +811,9 @@
     const list = sources();
     view.append(box('spread', title('Catalogue sources'), row(
       ...(hybrid ? [] : [button('import','Import files', () => get('files').click())]),
-      ...(!hybrid && (android || location.href === 'about:srcdoc') ? [button('add','Add from phone', () => {
+      ...(desktop && location.href === 'about:srcdoc' ? [button('add','Add from phone', () => {
         request('addSource');
-        notice(android ? 'Hold OK on the TV remote to pair. On your phone, open Catalogues and send one to the TV.' :
-          'On the simulated phone, open Catalogues and send one to the TV.');
+        notice('On the simulated phone, open Catalogues and send one to the TV.');
       })] : []))));
     for (const s of list) {
       const c = s.catalog;
@@ -849,7 +845,7 @@
       }),...(hybrid ? [] : [button('refresh','Refresh', () => {
         request('refresh',{sourceId:c.id});
         notice('Choose Import files and select the new catalogue. Nothing downloads automatically.');
-      })]),button('delete','Remove', () => confirm('Remove source?', c.name + '\nTV installs will stay available.', () => {
+      })]),button('delete','Remove', () => confirm('Remove source?', c.name + '\nInstalled apps will stay available.', () => {
         commit({sources:library.sources.filter(t => t !== s),disabled:others,
           hidden:[...library.hidden.filter(id => id !== c.id), ...snapshot.filter(t => t.catalog.id === c.id).map(() => c.id)]});
         clearSourceAttempts(c.id);

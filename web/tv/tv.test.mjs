@@ -10,6 +10,8 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 const { chromium } = createRequire(new URL('../phone/package.json',import.meta.url))('playwright');
 
+const legacyOrigins = ['https://appassets.androidplatform.net','http://localhost:8787'];
+
 // A virtual same-origin site. No DNS, running server, physical device or Google SDK needed.
 async function tvHarness(t) {
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL});
@@ -32,7 +34,8 @@ async function tvHarness(t) {
         onmessage=e=>{if(e.data.type==='ready'){child.hidden=false; child.focus()}};
         child.src='/index.html?mode=hybrid'</script>`});
     }
-    if (!['tv.invalid','appassets.androidplatform.net'].includes(url.hostname) || !/^\/(index\.html|tv\.css|example-[a-z]+\.png|(art|compat|workshop|tv|views|sdk|snapshot)\.js)$/.test(url.pathname)) {
+    if ((url.origin !== 'https://tv.invalid' && !legacyOrigins.includes(url.origin)) ||
+        !/^\/(index\.html|tv\.css|example-[a-z]+\.png|(art|compat|workshop|tv|views|sdk|snapshot)\.js)$/.test(url.pathname)) {
       failures.push('unexpected request');return route.abort();
     }
     await route.fulfill({body:await readFile(new URL('.'+url.pathname,import.meta.url)),
@@ -77,7 +80,7 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await send({type:'signal',band:'wifi',channels:[[35,-1,600]]});
   assert.match(await body(),/-58 dBm/);
   await input('back back right ok');
-  assert.match(await body(),/Connect a Flipper that can send Sub-GHz readings/);
+  assert.match(await body(),/Sub-GHz readings require Google Cast or a simulator/);
   assert.equal(await page.locator('#b-install').count(),0);
   await input('back right ok ok right ok ok ok');
   await capture('action');
@@ -108,14 +111,16 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   assert.equal(await page.locator('.cell').nth(22).innerText(),'1');
   await input('back');
   await send({type:'padFocus',key:'right'});
-  await input('ok right ok');
-  assert.match(await body(),/Looking for P2/);
-  await input('back back back right ok ok right ok ok');
-  assert.equal(await id(),'b-sd');
+  assert.equal(await id(),'b-exit');
+  assert.equal(await page.locator('#b-pair,#b-forget').count(),0);
+  await input('back back right ok ok right ok ok');
+  assert.equal(await id(),'b-files');
   await page.evaluate(() => {
     window.requests = [];
     addEventListener('flippercast',e => { if(e.detail.type === 'request') requests.push(e.detail); });
   });
+  await click('#b-sd');
+  assert.deepEqual(await page.evaluate(() => requests.shift()),{v:1,type:'request',action:'player',command:'list'});
   await send({type:'tracks',tracks:[{id:'one',title:'Åudio',duration:30},{id:'two',title:'Second'}]});
   await input('play');
   await send({type:'player',id:'one',playing:true,position:5,duration:30});
@@ -208,7 +213,7 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   const sub = {type:'signal',band:'subghz',frequency:433920000,rssi:-87};
   await send(sub);
   await input('right right right ok ok right ok ok');
-  assert.match(await body(),/Waiting for device/);
+  assert.match(await body(),/Waiting for simulator/);
   await send(sub);
   await capture('subghz');
   assert.match(await body(),/433.920 MHz/);
@@ -234,7 +239,7 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   await page.goto('https://tv.invalid/wrapper');
   const frame = page.frames()[1];
   await frame.waitForSelector('.card:focus',{timeout:2500});
-  assert.match(await frame.locator('#mode').innerText(),/Hybrid/);
+  assert.equal(await frame.locator('#mode').innerText(),'Google Cast');
   assert.equal(await frame.locator('.info .label').innerText(),'Controller Hub / gl0wa');
   await page.evaluate(() => document.querySelector('iframe').contentWindow.postMessage({v:1,type:'input',key:'right'},location.origin));
   await frame.waitForFunction(() => FlipperCastTV.state().appId?.endsWith('.player'),null,{timeout:2500});
@@ -242,9 +247,10 @@ test('offline TV, hybrid iframe, input, consent and declarative views', async t 
   assert.equal(await frame.evaluate(() => FlipperCastTV.state().screen),'app');
   await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'back'}));
   await frame.locator('#b-install').click();
-  await frame.evaluate(async () => {
-    for (const key of ['right','ok']) await FlipperCastTV.receive({v:1,type:'input',key});
-  });
+  assert.equal(await frame.locator('#b-cancel:focus').count(),1);
+  await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'right'}));
+  assert.match(await frame.locator('.decision-tip').innerText(),/Press OK to confirm/);
+  await frame.evaluate(() => FlipperCastTV.receive({v:1,type:'input',key:'ok'}));
   assert.equal(await frame.evaluate(() => Boolean(window.triedStorage)),true);
 });
 
@@ -379,9 +385,9 @@ test('retry requests the exact release, verifies again and survives a failed wri
     };
   });
   await input('ok right ok');
-  assert.match(await body(),/Free TV storage/);
+  assert.match(await body(),/Free browser storage/);
   await input('back');
-  assert.match(await body(),/Free TV storage/);
+  assert.match(await body(),/Free browser storage/);
   assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem('flippercast.library.v1')).installs.length),0);
   await input('ok ok');
   assert.equal(await id(),'b-cancel');
@@ -449,8 +455,9 @@ test('hybrid bounds retry history, rejects mismatched manifests and falls back w
   assert.equal(await page.evaluate(() => Boolean(window.triedStorage)),true);
 });
 
-test('first play, safe trial, physical pairing shortcut and mode-specific controls', async t => {
-  const {page, input, click, state, id, body} = await tvHarness(t);
+test('browser preview offers a safe trial and keyboard controls', async t => {
+  const {page, input, click, id, body} = await tvHarness(t);
+  assert.equal(await page.locator('#mode').innerText(),'Browser preview');
   await click('#b-Games');
   assert.equal(await page.locator('.card').count(),6);
   assert.match(await body(),/Star Chase/);
@@ -466,31 +473,64 @@ test('first play, safe trial, physical pairing shortcut and mode-specific contro
   await input('back');
   assert.equal(await id(),'b-guide');
   assert.equal(await page.locator('#b-pair-device').count(),0);
+});
 
-  await page.goto('https://appassets.androidplatform.net/index.html');
-  await page.evaluate(() => {
+test('preview ignores legacy host origins and native bridge, with no device pairing shortcuts', async t => {
+  const {page,input,click,state,id,body} = await tvHarness(t);
+  await page.addInitScript(() => {
     window.eventsSeen = [];
+    Object.defineProperty(window,'LocalTV',{get() { eventsSeen.push('bridge read'); }});
     addEventListener('flippercast',e => eventsSeen.push(e.detail.type));
   });
-  await click('#b-pair-device');
-  assert.deepEqual(await page.evaluate(() => eventsSeen.filter(x => x !== 'state')),['pairMenu']);
-  await click('#b-guide');
-  assert.match(await body(),/Compare the codes and approve with the TV remote/);
-  await input('back');
-  await page.locator('.card').first().click();
-  assert.equal(await page.locator('#b-try').count(),0);
-  await input('ok');
-  assert.equal(await id(),'b-cancel');
-  assert.match(await body(),/Press → to choose/);
-  await input('right');
-  assert.match(await body(),/Press OK to confirm/);
-  await input('back');
-  assert.equal((await state()).screen,'details');
+  for (const origin of legacyOrigins) {
+    await page.goto(origin + '/index.html');
+    assert.equal(await page.locator('#mode').innerText(),'Browser preview');
+    assert.equal(await page.locator('#b-pair-device').count(),0);
+    await click('#b-guide');
+    assert.match(await body(),/Keyboard/);
+    assert.doesNotMatch(await body(),/pair|compare the codes/i);
+    await input('back');
+    await click('#b-sources');
+    assert.equal(await page.locator('#b-add').count(),0);
+    assert.equal(await page.locator('#b-import').count(),1);
+    await input('back');
+    await page.locator('.card').first().click();
+    assert.equal(await page.locator('#b-try').count(),0);
+    assert.equal(await page.locator('#b-install').innerText(),'Install in browser');
+    await input('ok');
+    assert.equal(await id(),'b-cancel');
+    assert.match(await body(),/Press → to choose/);
+    assert.match(await body(),/in this browser only/);
+    await input('right');
+    assert.match(await body(),/Press Enter to confirm/);
+    await input('back');
+    assert.equal((await state()).screen,'details');
+    await input('ok right ok ok');
+    assert.equal(await id(),'b-game');
+    assert.equal(await page.locator('#b-pair,#b-forget').count(),0);
+    assert.deepEqual(await page.evaluate(() => eventsSeen.filter(x => x !== 'state')),['ready']);
+  }
+});
+
+test('Google Cast offers board controller pairing with consent and no device setup',async t => {
+  const {page,input,click,id,body} = await tvHarness(t);
   await page.goto('https://tv.invalid/index.html?mode=hybrid');
+  assert.equal(await page.locator('#mode').innerText(),'Google Cast');
   assert.equal(await page.locator('#b-pair-device').count(),0);
   await click('#b-guide');
   assert.match(await body(),/Some Cast TVs only send playback buttons/);
-  assert.doesNotMatch(await body(),/Hold the centre/);
+  assert.doesNotMatch(await body(),/pair a phone|hold the centre/i);
+  await input('back');
+  await click('#b-sources');
+  assert.equal(await page.locator('#b-add,#b-import').count(),0);
+  await input('back');
+  await page.locator('.card').first().click();
+  await input('right ok');
+  assert.equal(await id(),'b-cancel');
+  await input('right ok');
+  assert.match(await body(),/Looking for P2/);
+  await input('back');
+  assert.equal(await id(),'b-pair');
 });
 
 test('hybrid iframe opens all Workshop activities on first OK with remote input',async t=>{

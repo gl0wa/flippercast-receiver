@@ -61,7 +61,7 @@ function fakeCAF() {
   }}
 }
 
-export async function connect(t) {
+export async function stagedSite(t) {
   let site = process.env.FLIPPERCAST_TEST_SITE
   if (!site) {
     const scratch = mkdtempSync(join(tmpdir(), 'cast-session-'))
@@ -69,6 +69,11 @@ export async function connect(t) {
     site = join(scratch, 'site')
     await stage(site)
   }
+  return site
+}
+
+export async function connect(t) {
+  const site = await stagedSite(t)
   const browser = await chromium.launch({channel:process.env.BROWSER_CHANNEL})
   t.after(() => browser.close())
   const page = await browser.newPage({offline:true,viewport:{width:1280,height:720}})

@@ -32,7 +32,7 @@ test('both offline snapshots match release manifests and digests', async () => {
   }
 });
 
-test('Pixel-sized phone and TV renderer with simulated Android bridge', async t => {
+test('Pixel-sized phone and TV renderer with simulated session bridge', async t => {
   const browser = await chromium.launch({ channel: process.env.BROWSER_CHANNEL || undefined });
   t.after(() => browser.close());
   const tv = await browser.newPage({ viewport: { width: 1280, height: 720 } });
@@ -197,7 +197,7 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await select(phone, 'Verify & send to TV');
   await phone.getByText('Package queued').waitFor();
   assert.equal(sent.at(-1).raw, files[0].buffer.toString());
-  await select(tv, 'Install on TV');
+  await select(tv, 'Install in browser');
   await tv.locator('#b-confirm').click();
   await select(tv, 'Open v1.0.0');
   await select(phone, 'Close');
