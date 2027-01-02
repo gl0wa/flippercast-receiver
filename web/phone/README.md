@@ -7,10 +7,16 @@ Use a trusted, isolated Wi-Fi network. The Android receiver serves these static 
 1. Open FlipperCast on Android TV. Hold Select or press Menu. Scan the TV QR with the phone's camera, or open the numeric HTTP address on TV and enter its six digits within two minutes. Compare the ticket prefix and press OK on TV within one minute. Back rejects the request.
 2. On **Remote**, try the direction buttons, OK, Back and playback controls. The paired page shows the TV's reported screen, app, source and focus position. Select **Revoke** to disconnect. **Forget** clears the phone only. Left on the TV pairing panel revokes all phones. A session expires after an hour or when the TV app closes. Reopen the panel for a new code. Lost Wi-Fi triggers state retries without replaying commands.
 3. In **Catalogues**, review a bundled source or tap **+ Add**. Paste catalogue JSON or a URL, import a QR screenshot or photo, or select an index with its original package files from local storage or SD. The QR reader runs locally, including on insecure HTTP where browsers can block live camera access. Check the decoded address before pressing Preview.
-4. Check publisher, repository, permissions, ID, version, sizes and digests before approving. The ESP32-S2 compatibility check uses an example SDK profile. The TV enforces actual capabilities and consent. The index hash verifies bytes against this index and cannot authenticate the publisher.
+4. Check publisher, repository, permissions, ID, version, sizes and digests before approving. The compatibility check uses an example local TV with runtime and SDK 1.1.0 and an ESP32-S2 bridge. The TV enforces actual capabilities and consent. The index hash verifies bytes against this index and cannot authenticate the publisher.
 5. Approve on the phone and confirm on the TV. If unpaired, pair and use **Send catalogue to TV** later. Choose **Verify & send to TV** on an app. Choose **Install on TV**, review and confirm, then open the installed version. A queued response only acknowledges transport. This installs on the TV. To install on a Flipper instead, follow the separate SD steps below.
 
 Approved indexes and verified files use localStorage at this receiver's origin. Disable, enable and remove affect this phone. Use TV Sources to manage its copy. Refresh asks for a new index and approval. The previous index and any cached packages remain available for explicit rollback. Recheck changes to identity, permissions and versions. Changed releases under the same version and app conflicts across saved sources are rejected. If storage is full, remove an unused source or free site storage before retrying. Clearing site data removes local copies.
+
+## Add Workshop
+
+The phone bundles Official and Dice. To add the 16 Workshop activities, open **Catalogues → + Add**, paste `https://gl0wa.github.io/flippercast-apps/workshop/catalog.json`, check **Allow web import for this request** and choose **Preview catalogue**. After approval, choose **Download & verify** for each package you want. For offline import, select `catalog.json` and the original `.fcp.json` files together under **Offline index and package files**.
+
+Open a Workshop package in **Studio → New or import** to edit details and artwork, validate and export. The activity and its runtime requirements are fixed. Workshop runs on the TV. Use **Preview on TV** from the paired phone or export from standalone Studio and import on a compatible receiver.
 
 ## Back up and restore this phone
 

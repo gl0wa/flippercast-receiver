@@ -91,6 +91,7 @@ export function studio(root, send, reviewSD) {
   // swaps in prepared nodes, so a failed save leaves the open editor intact.
   function prepare(pkg) {
     const m = pkg.manifest, main = pkg.main;
+    const workshop = main.type === 'workshop';
     const hero = box('screen');
     const status = el('p', { role: 'status', className: 'validation' });
     const output = box('stack');
@@ -170,7 +171,7 @@ export function studio(root, send, reviewSD) {
         };
         parse('catalog', encode(serialize(catalog)));
         status.textContent = 'Valid package · ' + bytes.length + ' bytes · v' + m.version;
-        output.append(box('actions', button('Simulate', () => simulator(checked)), send && task('Preview on TV', async () => {
+        output.append(box('actions', !workshop && button('Simulate', () => simulator(checked)), send && task('Preview on TV', async () => {
           await send('package', checked);
           sheet('Private preview queued', note('Only the paired TV receives the draft. Choose Allow preview on TV, or open Details to install on TV. Confirm the publisher and permissions first.'));
         })), reviewSD && button('Send to Flipper SD', () => reviewSD(bytes, release, 'Studio draft')),
@@ -196,6 +197,9 @@ export function studio(root, send, reviewSD) {
       box('card stack', title('Artwork'), box('split',
         input('Glyph (A–Z, 0–9)', m.artwork, 'glyph', { maxLength: 4 }), input('Colour', m.artwork, 'color', { type: 'color' })),
         button('Import artwork', importAsset)),
+      workshop ? box('card stack', title('Workshop · ' + main.activity),
+        note('This built-in activity runs on a compatible TV. Studio can edit its details and artwork.'),
+        note('Local and hybrid · Any board · Runtime ' + m.runtime + ' · SDK ' + m.sdk)) :
       box('card stack', title('Content · ' + templates[main.type][0]), setting(),
         select('Modes', m.modes.length > 1 ? 'local,hybrid' : m.modes[0],
           { 'local,hybrid': 'Local and hybrid', local: 'Local', hybrid: 'Hybrid' }, v => m.modes = v.split(',')),

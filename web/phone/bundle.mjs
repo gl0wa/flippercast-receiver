@@ -24,8 +24,11 @@ for (const [project, prefix] of [['catalog', 'public/'], ['dice', '']]) {
   }
   sources.push({ catalog, files });
 }
+// The TV supplies the runtime and SDK. The sample bridge supplies board and permissions.
+const exampleHost = sdk.parse('capabilities', Buffer.from(read('sdk', 'examples/capabilities.json')));
+exampleHost.runtime = exampleHost.sdk = '1.1.0';
 output('snapshots.js', 'export const snapshots = ' + JSON.stringify(sources, null, 2) + ';\n' +
-  'export const exampleHost = ' + read('sdk', 'examples/capabilities.json').trim() + ';\n');
+  'export const exampleHost = ' + JSON.stringify(exampleHost, null, 2) + ';\n');
 output('sdk.js', read('sdk', 'dist/sdk.js'));
 await build({
   entryPoints: [fileURLToPath(new URL('node_modules/jsqr/dist/jsQR.js', root))],

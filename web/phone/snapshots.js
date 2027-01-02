@@ -201,8 +201,8 @@ export const snapshots = [
 ];
 export const exampleHost = {
   "schemaVersion": "1.0.0",
-  "runtime": "1.0.0",
-  "sdk": "1.0.0",
+  "runtime": "1.1.0",
+  "sdk": "1.1.0",
   "board": "esp32-s2",
   "mode": "local",
   "permissions": [
