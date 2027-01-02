@@ -147,8 +147,9 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   sdError = undefined;
   await sdConfirm();
   const expectedOffer = { v: 1, type: 'sd_offer', raw: files[0].buffer.toString() };
-  assert.deepEqual(offers().at(-1), expectedOffer);
   await result('Waiting for Flipper');
+  assert.equal(offers().length, 3);
+  assert.deepEqual(offers().at(-1), expectedOffer);
   // A window message can update selection, never an SD acknowledgement.
   const afterMessage = await phone.evaluate(() => {
     const data = { v: 1, type: 'state', screen: 'test', sdStatus: 'installed' };
@@ -186,8 +187,8 @@ test('Pixel-sized phone and TV renderer with simulated Android bridge', async t 
   await phone.getByText(/Publisher My Studio/).waitFor();
   assert.equal(offers().length, 3);
   await sdConfirm();
-  assert.deepEqual(offers()[3], expectedOffer);
   await result('Waiting for Flipper');
+  assert.deepEqual(offers()[3], expectedOffer);
   sdStatus = 'installed';
   await result('reported installation');
   await select(phone, 'Close');
