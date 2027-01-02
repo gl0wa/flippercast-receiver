@@ -12,6 +12,8 @@ h1{margin:.3em 0}p{color:#bdd0db;font-size:2vw;max-width:34em}iframe{position:fi
 <main><strong>FLIPPERCAST / HYBRID</strong><h1>Opening FlipperCast</h1>
 <p id="status">Use the arrows and OK on your Flipper. Some TV remotes only control playback.</p>
 <p id="event" aria-live="polite"></p></main>
+<!-- CAF needs a media element even when we draw our own controls. -->
+<audio class="castMediaElement" preload="none" hidden></audio>
 <iframe hidden title="FlipperCast TV" sandbox="allow-scripts allow-same-origin"></iframe>
 <script type="module" src="frame.mjs"></script>
 </html>
