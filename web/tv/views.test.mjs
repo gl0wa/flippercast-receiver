@@ -39,7 +39,7 @@ test('offline views handle missing hardware, empty samples, player retries and r
   await open('SD MP3 Player');
   await send({type:'tracks',tracks:[]});
   assert.equal(await page.locator('#b-play').count(),0);
-  assert.match(await body(),/No SD track/);
+  assert.match(await body(),/No test tracks/);
   await send({type:'tracks',tracks:[{id:'one',title:'Test track'}]});
   await send({type:'player',id:'one',error:'stream'});
   assert.match(await body(),/Stream stopped/);

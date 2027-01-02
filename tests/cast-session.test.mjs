@@ -1,6 +1,8 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { connect } from './cast-session.mjs'
+import { readdir, readFile } from 'node:fs/promises'
+import { join, relative } from 'node:path'
+import { connect, stagedSite } from './cast-session.mjs'
 
 test('Cast remote opens SD, plays the selected track and disconnects without leaking titles', async t => {
   const { page, tv, press, send, request } = await connect(t)
@@ -78,4 +80,41 @@ test('SD denial reveals no tracks and late replies cannot cross a reconnect', as
   await tv.getByText(/No MP3s/).waitFor()
   assert.equal(await tv.locator('.music-song').count(),0)
   assert.deepEqual(await page.evaluate(() => session.calls),[])
+})
+
+test('a fresh Cast receiver navigates with only the Flipper and no installed TV services', async t => {
+  // connect() permits only staged assets and the CAF harness. LAN APIs and
+  // unexpected requests fail the test, even if a view catches a fetch error.
+  const { page, tv, press } = await connect(t)
+  assert.equal(await page.locator('iframe').getAttribute('src'), 'tv/index.html?mode=hybrid')
+  assert.equal(await tv.locator('#b-pair-device').count(), 0)
+  const cards = tv.locator('.card')
+  const count = await cards.count()
+  assert.ok(count >= 21)
+  for (let i = 0; i < count; i++) {
+    if (i) await press('right')
+    const card = cards.nth(i)
+    assert.ok(await card.evaluate(node => node === node.ownerDocument.activeElement))
+    const name = await card.locator('.name').innerText()
+    await press('ok')
+    await tv.getByRole('heading', { name, exact:true }).waitFor()
+    await press('back back')
+    await card.waitFor()
+    assert.ok(await card.evaluate(node => node === node.ownerDocument.activeElement))
+  }
+  await press('back right right right right ok')
+  await tv.locator('#b-back').waitFor()
+  assert.doesNotMatch(await tv.locator('body').innerText(),/APK|sideload|pair a phone|developer options/i)
+})
+
+test('the Pages artifact contains only the Cast receiver, browser preview and standalone editor', async t => {
+  const site = await stagedSite(t)
+  const files = await readdir(site, {recursive:true,withFileTypes:true})
+  const paths = files.filter(e => e.isFile()).map(e => relative(site, join(e.parentPath,e.name)).replaceAll('\\','/'))
+  assert.deepEqual(paths.filter(p => !p.startsWith('tv/')).sort(),
+    ['channel.mjs','frame.mjs','index.html','studio/index.html'])
+  assert.ok(paths.every(p => !/\.(?:apk|aab|dex|jar)$/i.test(p)))
+  for (const asset of ['frame.mjs','tv/tv.js','tv/views.js']) {
+    assert.doesNotMatch(await readFile(join(site,asset),'utf8'), /androidplatform\.net|window\.LocalTV|\/api\/pair/)
+  }
 })

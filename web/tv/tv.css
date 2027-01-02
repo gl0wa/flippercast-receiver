@@ -151,7 +151,6 @@ kbd {font:inherit;font-weight:700;color:#f6f7fb;padding:.12rem .45rem;border:1px
   .hint {gap:.25rem;white-space:nowrap}
 }
 
-nav .pair-device:not(:focus) {border:1px solid #6c5947;color:var(--hot);background:#30261f}
 .spread > .label, .provenance .label, .poster .label {text-transform:none}
 @media (min-aspect-ratio: 5/4) {
   header {gap:2.4vw}
@@ -195,7 +194,7 @@ nav .pair-device:not(:focus) {border:1px solid #6c5947;color:var(--hot);backgrou
   .shelves .grid {grid-auto-rows:min(14rem,calc((100% - 1rem) / 2))}
 }
 
-/* Hybrid music stays within one TV screen, including the on-screen keyboard. */
+/* Cast music stays within one TV screen, including the on-screen keyboard. */
 .music {padding-block:.65vh}
 .music h1 {font-size:1.75rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .music .spread>.label {max-width:34%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

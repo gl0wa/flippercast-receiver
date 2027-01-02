@@ -1,5 +1,5 @@
 import { Channel, ns, atom, mediaURL, sdRequest } from './channel.mjs'
-// Hybrid entry point. The offline Android app opens the renderer directly.
+// Google Cast entry point. Keep the hybrid wire ID for deployed senders.
 const tv = document.querySelector('iframe')
 const status = document.querySelector('#status')
 const eventLine = document.querySelector('#event')
@@ -102,7 +102,7 @@ const script = document.createElement('script')
 // Google supplies CAF at runtime. Never pass a package URL to the script loader.
 script.src = 'https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js'
 script.onerror = () => {
-  status.textContent = 'Cast framework unavailable. Hybrid requires network access.'
+  status.textContent = 'Cast framework unavailable. Check the Chromecast internet connection.'
 }
 script.onload = () => {
   const caf = cast.framework

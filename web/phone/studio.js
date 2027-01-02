@@ -199,10 +199,10 @@ export function studio(root, send, reviewSD) {
         button('Import artwork', importAsset)),
       workshop ? box('card stack', title('Workshop · ' + main.activity),
         note('This built-in activity runs on a compatible TV. Studio can edit its details and artwork.'),
-        note('Local and hybrid · Any board · Runtime ' + m.runtime + ' · SDK ' + m.sdk)) :
+        note('Cast and browser preview · Any board · Runtime ' + m.runtime + ' · SDK ' + m.sdk)) :
       box('card stack', title('Content · ' + templates[main.type][0]), setting(),
         select('Modes', m.modes.length > 1 ? 'local,hybrid' : m.modes[0],
-          { 'local,hybrid': 'Local and hybrid', local: 'Local', hybrid: 'Hybrid' }, v => m.modes = v.split(',')),
+          { 'local,hybrid': 'Cast and browser preview', local: 'Browser preview only', hybrid: 'Google Cast only' }, v => m.modes = v.split(',')),
         input('Boards (comma separated)', m, 'boards', {}, v => v.split(',').map(s => s.trim())),
         box('split', input('Runtime', m, 'runtime'), input('SDK', m, 'sdk'))),
       note('This draft stays in memory. Export it before reloading. For a new release, increment the version.'),
